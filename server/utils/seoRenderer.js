@@ -296,26 +296,38 @@ export const findProduct = (idOrSlug, dbProducts = []) => {
   const target = String(idOrSlug).trim().toLowerCase();
   const clean = toSlug(target);
 
-  // Search in DB products first if provided
-  let found = dbProducts.find(p =>
-    (p.slug && p.slug.toLowerCase() === target) ||
-    (p.slug && p.slug.toLowerCase() === clean) ||
-    String(p.id).toLowerCase() === target ||
-    String(p._id) === target ||
-    toSlug(p.name || p.title) === clean ||
-    p.name?.toLowerCase() === target
-  );
+  const isMatch = (p) => {
+    if (!p) return false;
+    // 1. Direct ID or MongoDB _id
+    if (String(p.id || '').toLowerCase() === target || String(p.id || '') === String(idOrSlug) || String(p._id || '') === String(idOrSlug)) {
+      return true;
+    }
+    // 2. Explicit slug match (exact or toSlug)
+    if (p.slug) {
+      const pSlugLower = String(p.slug).toLowerCase().trim();
+      if (pSlugLower === target || pSlugLower === clean || toSlug(p.slug) === clean) {
+        return true;
+      }
+    }
+    // 3. Generated slug from product.name or product.title
+    const pName = String(p.name || p.title || '').trim().toLowerCase();
+    if (pName) {
+      if (toSlug(pName) === clean || toSlug(pName) === toSlug(target)) return true;
+      if (pName === target || pName === clean) return true;
+    }
+    // 4. Barcode match
+    if (p.barcode && String(p.barcode).trim().toLowerCase() === clean) {
+      return true;
+    }
+    return false;
+  };
 
+  // Search in DB products first if provided
+  let found = dbProducts.find(isMatch);
   if (found) return found;
 
   // Search in INITIAL_PRODUCTS
-  return INITIAL_PRODUCTS.find(p =>
-    (p.slug && p.slug.toLowerCase() === target) ||
-    (p.slug && p.slug.toLowerCase() === clean) ||
-    String(p.id).toLowerCase() === target ||
-    toSlug(p.name || p.title) === clean ||
-    p.name?.toLowerCase() === target
-  );
+  return INITIAL_PRODUCTS.find(isMatch);
 };
 
 /**
@@ -461,7 +473,12 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         title: notFoundTitle,
         description: notFoundDesc,
         canonicalUrl: null,
-        robots: 'noindex, nofollow'
+        robots: 'noindex, nofollow',
+        initialData: {
+          type: 'product',
+          product: null,
+          notFound: true
+        }
       });
       const notFoundContent = `
         <main class="ssr-404-container" style="max-width:800px;margin:80px auto;padding:32px 16px;text-align:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
@@ -474,9 +491,9 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       return { html, status: 404 };
     }
 
-    const canonicalSlug = product.slug || toSlug(product.name || product.title || product.id);
+    const canonicalSlug = (product.slug && toSlug(product.slug)) || toSlug(product.name || product.title || product.id);
     // If param is numeric, encoded, or differs from canonical slug -> 301 Redirect
-    if (rawParam !== canonicalSlug) {
+    if (rawParam !== canonicalSlug && !rawParam.startsWith('prod-') && toSlug(rawParam) !== canonicalSlug) {
       return { redirect: `/product/${canonicalSlug}`, status: 301 };
     }
 
@@ -631,6 +648,12 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       </main>
     `;
 
+    const initialProductPayload = {
+      ...product,
+      id: product.id || String(product._id || ''),
+      slug: canonicalSlug
+    };
+
     let html = replaceHeadSeo(baseHtml, {
       title,
       description,
@@ -638,7 +661,11 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageUrl,
       type: 'product',
       price: product.price,
-      schemaOrg
+      schemaOrg,
+      initialData: {
+        type: 'product',
+        product: initialProductPayload
+      }
     });
 
     html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
@@ -1403,7 +1430,11 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, type
   if (initialData) {
     const safeData = JSON.stringify(initialData).replace(/</g, '\\u003c');
     const dataScript = `\n    <!-- Hydrated SSR Initial State -->\n    <script>window.__INITIAL_DATA__ = ${safeData};</script>\n`;
-    out = out.replace('</head>', `${dataScript}</head>`);
+    if (out.includes('window.__INITIAL_DATA__')) {
+      out = out.replace(/<script[^>]*>window\.__INITIAL_DATA__\s*=.*?<\/script>/is, `<script>window.__INITIAL_DATA__ = ${safeData};</script>`);
+    } else {
+      out = out.replace('</head>', `${dataScript}</head>`);
+    }
   }
 
   return out;

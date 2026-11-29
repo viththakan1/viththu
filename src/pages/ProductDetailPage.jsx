@@ -7,6 +7,7 @@ import { ProductDetailSkeleton } from '../components/common/ProductSkeleton';
 import { optimizeProductImage, getProductSrcSet } from '../utils/imageOptimizer';
 import { createSlug, toSlug, getBrandPath, getCategoryPath } from '../utils/productUrl';
 import { SEO } from '../components/common/SEO';
+import { api } from '../services/api';
 import {
   Star,
   ShoppingBag,
@@ -27,6 +28,47 @@ import {
   Calendar
 } from 'lucide-react';
 
+export const matchesProductSlugOrIdentifier = (p, identifier) => {
+  if (!p || !identifier) return false;
+  const decoded = decodeURIComponent(String(identifier)).trim().toLowerCase();
+  const cleanTarget = toSlug(decoded);
+
+  // 1. Direct ID / MongoDB _id match
+  if (
+    String(p.id || '').toLowerCase() === decoded ||
+    String(p.id || '') === String(identifier) ||
+    String(p._id || '') === String(identifier)
+  ) {
+    return true;
+  }
+
+  // 2. Explicit product.slug match (both raw and toSlug)
+  if (p.slug) {
+    const pSlugLower = String(p.slug).toLowerCase().trim();
+    if (pSlugLower === decoded || pSlugLower === cleanTarget || toSlug(p.slug) === cleanTarget) {
+      return true;
+    }
+  }
+
+  // 3. Generated slug from product.name / product.title
+  const pName = String(p.name || p.title || '').trim().toLowerCase();
+  if (pName) {
+    if (toSlug(pName) === cleanTarget || toSlug(pName) === toSlug(decoded)) {
+      return true;
+    }
+    if (pName === decoded || pName === cleanTarget) {
+      return true;
+    }
+  }
+
+  // 4. Barcode match
+  if (p.barcode && String(p.barcode).trim().toLowerCase() === cleanTarget) {
+    return true;
+  }
+
+  return false;
+};
+
 export const ProductDetailPage = () => {
   const { id, productSlug } = useParams();
   const rawParam = productSlug || id || '';
@@ -42,34 +84,106 @@ export const ProductDetailPage = () => {
     loading = false
   } = useStore();
 
-  const decodedParam = rawParam ? decodeURIComponent(rawParam).trim().toLowerCase() : '';
+  // Helper to find initial product from SSR window.__INITIAL_DATA__ or StoreContext
+  const findInitialProduct = () => {
+    if (!rawParam) return null;
+    // 1. Check window.__INITIAL_DATA__?.product first (immediate SSR hydration)
+    if (typeof window !== 'undefined' && window.__INITIAL_DATA__?.type === 'product' && window.__INITIAL_DATA__?.product) {
+      const ssrProduct = window.__INITIAL_DATA__.product;
+      if (matchesProductSlugOrIdentifier(ssrProduct, rawParam)) {
+        return ssrProduct;
+      }
+    }
+    // 2. Check StoreContext products if already populated
+    if (Array.isArray(products) && products.length > 0) {
+      const foundInStore = products.find(p => matchesProductSlugOrIdentifier(p, rawParam));
+      if (foundInStore) return foundInStore;
+    }
+    return null;
+  };
 
-  const product = products.find((p) => {
-    if (!p) return false;
-    // 1. Direct ID match
-    if (String(p.id).toLowerCase() === decodedParam || String(p.id) === rawParam) return true;
+  const [currentProduct, setCurrentProduct] = useState(() => findInitialProduct());
+  const [isFetchingProduct, setIsFetchingProduct] = useState(() => !findInitialProduct());
+  const [hasFetchFailed, setHasFetchFailed] = useState(false);
 
-    // 2. Direct Slug match
-    if (p.slug && p.slug.toLowerCase() === decodedParam) return true;
+  // Sync or fetch product when route param or store products change
+  useEffect(() => {
+    if (!rawParam) {
+      setCurrentProduct(null);
+      setIsFetchingProduct(false);
+      setHasFetchFailed(true);
+      return;
+    }
 
-    // 3. toSlug match
-    if (toSlug(p.name || p.title) === decodedParam) return true;
+    // 1. Check window.__INITIAL_DATA__?.product
+    if (typeof window !== 'undefined' && window.__INITIAL_DATA__?.type === 'product' && window.__INITIAL_DATA__?.product) {
+      const ssrProduct = window.__INITIAL_DATA__.product;
+      if (matchesProductSlugOrIdentifier(ssrProduct, rawParam)) {
+        setCurrentProduct(ssrProduct);
+        setIsFetchingProduct(false);
+        setHasFetchFailed(false);
+        return;
+      }
+    }
 
-    // 4. Direct Name match
-    const pName = (p.name || p.title || '').trim().toLowerCase();
-    if (pName && pName === decodedParam) return true;
+    // 2. Check StoreContext products
+    if (Array.isArray(products) && products.length > 0) {
+      const found = products.find(p => matchesProductSlugOrIdentifier(p, rawParam));
+      if (found) {
+        setCurrentProduct(found);
+        setIsFetchingProduct(false);
+        setHasFetchFailed(false);
+        return;
+      }
+    }
 
-    // 5. Hyphenated slug match
-    if (toSlug(pName) === toSlug(decodedParam)) return true;
+    // 3. Not in SSR or store: fetch from /api/products/:slug
+    let isMounted = true;
+    setIsFetchingProduct(true);
+    setHasFetchFailed(false);
 
-    return false;
-  });
+    const fetchProductFromApi = async () => {
+      try {
+        const cleanSlug = toSlug(rawParam);
+        let data = await api.getProduct(encodeURIComponent(rawParam)).catch(() => null);
+        if (!data && cleanSlug && cleanSlug !== rawParam) {
+          data = await api.getProduct(encodeURIComponent(cleanSlug)).catch(() => null);
+        }
+
+        if (!isMounted) return;
+
+        if (data && (data.id || data._id || data.name)) {
+          setCurrentProduct(data);
+          setHasFetchFailed(false);
+        } else {
+          setCurrentProduct(null);
+          setHasFetchFailed(true);
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        setCurrentProduct(null);
+        setHasFetchFailed(true);
+      } finally {
+        if (isMounted) {
+          setIsFetchingProduct(false);
+        }
+      }
+    };
+
+    fetchProductFromApi();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [rawParam, products]);
+
+  const product = currentProduct;
 
   // Client-side canonical 301-equivalent redirect for numeric IDs or unhyphenated slugs
   useEffect(() => {
     if (product) {
       const canonicalSlug = product.slug || toSlug(product.name || product.title || product.id);
-      if (canonicalSlug && rawParam !== canonicalSlug) {
+      if (canonicalSlug && rawParam !== canonicalSlug && !rawParam.startsWith('prod-') && toSlug(rawParam) !== canonicalSlug) {
         navigate(`/product/${canonicalSlug}`, { replace: true });
       }
     }
@@ -189,10 +303,13 @@ export const ProductDetailPage = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentImageIndex, galleryImages, isLightboxOpen]);
 
-  if (!product) {
-    if (loading) {
-      return <ProductDetailSkeleton />;
-    }
+  // Loading state: Show skeleton while fetching product from API or while store is initializing
+  if (isFetchingProduct || (!product && loading)) {
+    return <ProductDetailSkeleton />;
+  }
+
+  // Not Found state: ONLY render after API request completes and returns null / 404
+  if (!product || hasFetchFailed) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center">
         <h2 className="font-heading text-2xl font-bold text-slate-800">Product Not Found</h2>

@@ -61,10 +61,10 @@ export const StoreProvider = ({ children }) => {
   const ssrData = typeof window !== 'undefined' && window.__INITIAL_DATA__ ? window.__INITIAL_DATA__ : null;
 
   // Loading state: false if SSR initial data already provided
-  const [loading, setLoading] = useState(() => !ssrData?.products?.length && !ssrData?.brandProducts?.length);
+  const [loading, setLoading] = useState(() => !ssrData?.products?.length && !ssrData?.brandProducts?.length && !ssrData?.product);
 
   // Products: initialized to SSR products if available, else empty array
-  const [products, setProducts] = useState(() => ssrData?.brandProducts || ssrData?.categoryProducts || ssrData?.products || []);
+  const [products, setProducts] = useState(() => ssrData?.brandProducts || ssrData?.categoryProducts || ssrData?.products || (ssrData?.product ? [ssrData.product] : []));
 
   // Categories: initialized to SSR categories if available
   const [categories, setCategories] = useState(() => {

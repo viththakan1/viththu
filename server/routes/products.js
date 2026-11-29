@@ -4,6 +4,7 @@ import { Product, generateUniqueProductSlug } from '../models/Product.js';
 import { toSlug, createSlug } from '../utils/slug.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 import { escapeRegex } from '../utils/sanitize.js';
+import { INITIAL_PRODUCTS } from '../../src/data/initialData.js';
 
 const router = express.Router();
 
@@ -91,13 +92,28 @@ router.get('/:identifier', async (req, res) => {
 
     // 5. Fallback to in-memory slug check across all products
     if (!product) {
-      const all = await Product.find().lean();
-      product = all.find(p =>
-        p.slug === cleanSlug ||
-        toSlug(p.name || p.title) === cleanSlug ||
-        p.name?.toLowerCase() === rawParam.toLowerCase() ||
-        String(p.id) === rawParam
-      );
+      const all = await Product.find().lean().catch(() => []);
+      product = all.find(p => {
+        if (!p) return false;
+        if (p.slug && (p.slug.toLowerCase() === cleanSlug || toSlug(p.slug) === cleanSlug || p.slug === rawParam)) return true;
+        if (toSlug(p.name || p.title) === cleanSlug || toSlug(p.name || p.title) === toSlug(rawParam)) return true;
+        if (p.name && (p.name.toLowerCase() === rawParam.toLowerCase() || p.name.toLowerCase() === cleanSlug)) return true;
+        if (String(p.id) === rawParam || String(p._id) === rawParam) return true;
+        if (p.barcode && String(p.barcode).toLowerCase() === cleanSlug) return true;
+        return false;
+      });
+    }
+
+    // 6. Fallback to INITIAL_PRODUCTS
+    if (!product && Array.isArray(INITIAL_PRODUCTS)) {
+      product = INITIAL_PRODUCTS.find(p => {
+        if (!p) return false;
+        if (p.slug && (p.slug.toLowerCase() === cleanSlug || toSlug(p.slug) === cleanSlug || p.slug === rawParam)) return true;
+        if (toSlug(p.name || p.title) === cleanSlug || toSlug(p.name || p.title) === toSlug(rawParam)) return true;
+        if (p.name && (p.name.toLowerCase() === rawParam.toLowerCase() || p.name.toLowerCase() === cleanSlug)) return true;
+        if (String(p.id) === rawParam) return true;
+        return false;
+      });
     }
 
     if (!product) return res.status(404).json({ error: 'Product not found' });
