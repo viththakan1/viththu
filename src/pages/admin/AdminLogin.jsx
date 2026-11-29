@@ -67,17 +67,6 @@ export const AdminLogin = () => {
           </div>
         )}
 
-        <div className="p-3 rounded-2xl bg-cyan-50/80 border border-cyan-100/80 text-[11px] text-cyan-900 space-y-1">
-          <p className="font-bold flex items-center gap-1.5 text-cyan-800">
-            <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" />
-            <span>Store Administrator Access</span>
-          </p>
-          <div className="text-slate-600 flex flex-wrap gap-x-4 gap-y-0.5">
-            <span>Email: <strong className="text-slate-900 font-mono">viththakan2001@gmail.com</strong></span>
-            <span>Password: <strong className="text-slate-900 font-mono">admin1234</strong></span>
-          </div>
-        </div>
-
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -90,7 +79,7 @@ export const AdminLogin = () => {
                 required
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="viththakan2001@gmail.com"
+                placeholder="Enter your admin email"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500 bg-slate-50/50"
               />
             </div>
