@@ -1,4 +1,6 @@
 import express from 'express';
+import mongoose from 'mongoose';
+import { connectDB } from '../config/db.js';
 import { Admin } from '../models/Admin.js';
 import { backfillProductSlugs } from '../utils/backfillSlugs.js';
 import { generateToken, comparePassword, hashPassword, authenticate, requireRole } from '../utils/auth.js';
@@ -19,19 +21,25 @@ router.all('/backfill-slugs', authenticate, requireRole('superadmin', 'admin'), 
 // Helper to ensure the admin user is created in MongoDB Atlas
 export const ensureAdminExists = async () => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
     const defaultEmail = (process.env.ADMIN_DEFAULT_EMAIL || 'viththakan2001@gmail.com').trim().toLowerCase();
+    const adminEmails = [defaultEmail, 'admin@haveitall.lk'];
     const defaultPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'admin1234';
+    const hashedPassword = await hashPassword(defaultPassword);
 
-    const existing = await Admin.findOne({ email: defaultEmail });
-    if (!existing) {
-      const hashedPassword = await hashPassword(defaultPassword);
-      await Admin.create({
-        email: defaultEmail,
-        password: hashedPassword,
-        name: 'Store Administrator',
-        role: 'superadmin'
-      });
-      console.log('✅ Default Admin account initialized in MongoDB Atlas with secure hash');
+    for (const email of adminEmails) {
+      const existing = await Admin.findOne({ email });
+      if (!existing) {
+        await Admin.create({
+          email,
+          password: hashedPassword,
+          name: 'Store Administrator',
+          role: 'superadmin'
+        });
+        console.log(`✅ Default Admin account initialized in MongoDB Atlas: ${email}`);
+      }
     }
   } catch (err) {
     console.warn('Admin account initialization check:', err.message);
@@ -41,6 +49,9 @@ export const ensureAdminExists = async () => {
 // POST /api/admin/login (Rate limited)
 router.post('/login', authLimiter, async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
     await ensureAdminExists();
     const { email, password } = req.body;
 
@@ -85,7 +96,9 @@ router.post('/login', authLimiter, async (req, res) => {
     });
   } catch (err) {
     console.error('Admin login error:', err);
-    res.status(500).json({ error: 'Authentication service error' });
+    res.status(500).json({
+      error: err.message ? `Authentication service error: ${err.message}` : 'Authentication service error'
+    });
   }
 });
 
