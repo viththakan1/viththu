@@ -13,6 +13,28 @@ const escapeHtml = (str = '') => {
 };
 
 /**
+ * Injects or replaces the server-rendered semantic HTML inside <div id="root">
+ * Replaces any existing fallback content (such as <main class="ssr-homepage-container">)
+ */
+export const replaceRootContent = (html, content) => {
+  if (!html) return html;
+  if (html.includes('<div id="root"></div>')) {
+    return html.replace('<div id="root"></div>', `<div id="root">${content}</div>`);
+  }
+  // Matches <div id="root">...</div> up to the closing </div> right before <script or </body>
+  const rootRegex = /<div id=["']root["']>([\s\S]*?)<\/div>(?=\s*<script|\s*<\/body>)/i;
+  if (rootRegex.test(html)) {
+    return html.replace(rootRegex, `<div id="root">${content}</div>`);
+  }
+  // Secondary fallback if <main class="ssr-homepage-container"> exists inside root
+  const mainRegex = /<main class=["']ssr-homepage-container["']>[\s\S]*?<\/main>/i;
+  if (mainRegex.test(html)) {
+    return html.replace(mainRegex, content);
+  }
+  return html;
+};
+
+/**
  * Rewrites any external image URL to use HaveItAll's first-party image proxy endpoint
  */
 export const toProxiedImageUrl = (url) => {
@@ -487,7 +509,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
           <a href="/shop" style="display:inline-block;padding:12px 28px;background:#00838f;color:#ffffff;text-decoration:none;font-weight:700;border-radius:12px;box-shadow:0 4px 12px rgba(0,131,143,0.25);">Browse All Products</a>
         </main>
       `;
-      html = html.replace('<div id="root"></div>', `<div id="root">${notFoundContent}</div>`);
+      html = replaceRootContent(html, notFoundContent);
       return { html, status: 404 };
     }
 
@@ -619,7 +641,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         </nav>
         <article style="display:flex;flex-wrap:wrap;gap:32px;">
           <div style="flex:1;min-width:300px;max-width:480px;">
-            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)} - ${escapeHtml(brandName)} Sri Lanka" style="width:100%;height:auto;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
+            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" style="width:100%;height:auto;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
           </div>
           <div style="flex:1;min-width:320px;">
             <div style="font-size:14px;color:#00838f;font-weight:700;text-transform:uppercase;margin-bottom:6px;">
@@ -628,7 +650,12 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             <h1 style="font-size:28px;font-weight:800;line-height:1.25;margin:0 0 12px 0;color:#0f172a;">${escapeHtml(product.name)}</h1>
             <div style="font-size:26px;font-weight:800;color:#0f172a;margin-bottom:12px;">
               LKR ${formattedPrice}
-              <span style="font-size:14px;font-weight:600;color:#16a34a;margin-left:8px;">(In Stock - 100% Authentic)</span>
+              <span style="font-size:14px;font-weight:600;color:#16a34a;margin-left:8px;">(In Stock)</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:16px;font-size:14px;color:#475569;">
+              <div><strong>Brand:</strong> <a href="/brand/${toSlug(brandName)}" style="color:#00838f;text-decoration:none;font-weight:600;">${escapeHtml(brandName)}</a></div>
+              <div><strong>Category:</strong> <a href="/category/${toSlug(product.category || 'Skincare')}" style="color:#00838f;text-decoration:none;font-weight:600;">${escapeHtml(product.category || 'Skincare')}</a></div>
+              <div><strong>Stock Status:</strong> <span style="font-weight:700;color:#16a34a;">In Stock</span></div>
             </div>
             <div style="background:#f0fdfa;border:1px solid #ccfbf1;border-radius:12px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#0f766e;">
               <strong>Product Form / Formulation:</strong> ${escapeHtml(formulation)}
@@ -668,7 +695,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       }
     });
 
-    html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
+    html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
   }
 
@@ -694,7 +721,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
           <a href="/brands" style="display:inline-block;padding:12px 28px;background:#00838f;color:#ffffff;text-decoration:none;font-weight:700;border-radius:12px;box-shadow:0 4px 12px rgba(0,131,143,0.25);">Browse All Brands</a>
         </main>
       `;
-      html = html.replace('<div id="root"></div>', `<div id="root">${notFoundContent}</div>`);
+      html = replaceRootContent(html, notFoundContent);
       return { html, status: 404 };
     }
 
@@ -899,7 +926,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       initialData: initialDataPayload
     });
 
-    html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
+    html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
   }
 
@@ -1094,7 +1121,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       initialData: initialDataPayload
     });
 
-    html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
+    html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
   }
 
@@ -1173,7 +1200,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       canonicalUrl,
       type: 'website'
     });
-    html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
+    html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
   }
 
@@ -1210,7 +1237,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       canonicalUrl,
       type: 'website'
     });
-    html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
+    html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
   }
 
@@ -1255,7 +1282,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       canonicalUrl,
       type: 'website'
     });
-    html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
+    html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
   }
 
@@ -1366,7 +1393,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       canonicalUrl: `${SITE_URL}/`,
       initialData: initialDataPayload
     });
-    html = html.replace('<div id="root"></div>', `<div id="root">${semanticContent}</div>`);
+    html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
   }
 
@@ -1400,9 +1427,32 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, type
   if (canonicalUrl === null) {
     out = out.replace(/<link\s+rel=["']canonical["'].*?>/i, '');
     out = out.replace(/<meta\s+property=["']og:url["'].*?>/i, '');
+    out = out.replace(/<link\s+[^>]*hreflang=["'][^"']+["'][^>]*>\n?/gi, '');
   } else if (canonicalUrl) {
     out = out.replace(/<link\s+rel=["']canonical["'].*?>/i, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
     out = out.replace(/<meta\s+property=["']og:url["'].*?>/i, `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
+
+    const hreflangLk = `<link rel="alternate" hreflang="en-LK" href="${escapeHtml(canonicalUrl)}" />`;
+    const hreflangEn = `<link rel="alternate" hreflang="en" href="${escapeHtml(canonicalUrl)}" />`;
+    const hreflangDefault = `<link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalUrl)}" />`;
+
+    if (/<link\s+[^>]*hreflang=["']en-LK["'][^>]*>/i.test(out)) {
+      out = out.replace(/<link\s+[^>]*hreflang=["']en-LK["'][^>]*>/i, hreflangLk);
+    } else {
+      out = out.replace('</head>', `    ${hreflangLk}\n  </head>`);
+    }
+
+    if (/<link\s+[^>]*hreflang=["']en["'][^>]*>/i.test(out)) {
+      out = out.replace(/<link\s+[^>]*hreflang=["']en["'][^>]*>/i, hreflangEn);
+    } else {
+      out = out.replace('</head>', `    ${hreflangEn}\n  </head>`);
+    }
+
+    if (/<link\s+[^>]*hreflang=["']x-default["'][^>]*>/i.test(out)) {
+      out = out.replace(/<link\s+[^>]*hreflang=["']x-default["'][^>]*>/i, hreflangDefault);
+    } else {
+      out = out.replace('</head>', `    ${hreflangDefault}\n  </head>`);
+    }
   }
 
   if (imageUrl) {
