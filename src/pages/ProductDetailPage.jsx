@@ -525,14 +525,14 @@ export const ProductDetailPage = () => {
               </div>
             )}
 
-            {/* Main Showcase Image: Full image edge-to-edge without container or white spaces */}
+            {/* Main Showcase Image: Full image edge-to-edge without container, curve, or white spaces */}
             <div
-              className="relative flex-1 w-full rounded-xl overflow-hidden group select-none"
+              className="relative flex-1 w-full overflow-hidden group select-none"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
               {activeVideoUrl ? (
-                <div className="w-full aspect-square flex items-center justify-center bg-black rounded-xl overflow-hidden relative">
+                <div className="w-full aspect-square flex items-center justify-center bg-black overflow-hidden relative">
                   <video
                     src={activeVideoUrl}
                     controls
