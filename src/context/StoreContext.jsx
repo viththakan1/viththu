@@ -1343,8 +1343,8 @@ export const StoreProvider = ({ children }) => {
         rating: Number(p.rating || 5.0),
         reviews: Number(p.reviews || 0),
         inStock: p.inStock !== undefined ? Boolean(p.inStock) : true,
-        colors: Array.isArray(p.colors) ? p.colors : (p.colors ? String(p.colors).split(/[|,]/).map(s => s.trim()).filter(Boolean) : ['Standard']),
-        sizes: Array.isArray(p.sizes) ? p.sizes : (p.sizes ? String(p.sizes).split(/[|,]/).map(s => s.trim()).filter(Boolean) : ['Standard']),
+        colors: Array.isArray(p.colors) ? p.colors : (p.colors ? String(p.colors).split(/[|,]/).map(s => s.trim()).filter(Boolean) : []),
+        sizes: Array.isArray(p.sizes) ? p.sizes : (p.sizes ? String(p.sizes).split(/[|,]/).map(s => s.trim()).filter(Boolean) : []),
         images: optGallery,
         image: optMain,
         barcode: p.barcode || `HAVEITALL-${Date.now().toString().slice(-6)}`
@@ -1717,7 +1717,12 @@ export const StoreProvider = ({ children }) => {
     const cleanPhone = settings.whatsapp.replace(/\D/g, '');
     const chosenSize = size || (product.sizes && product.sizes[0]) || 'Standard';
     const chosenColor = color || (product.colors && product.colors[0]) || 'Default';
-    const text = `Hello HAVEITALL! 👋\nI would like to order the following item:\n\n*Product:* ${product.name}\n*Price:* ${formatPrice(product.price)}\n*Size:* ${chosenSize}\n*Color:* ${chosenColor}\n*Quantity:* ${quantity}\n\nPlease confirm availability and payment details. Thank you!`;
+    const generic = new Set(['', 'standard', 'free size', 'one size', 'default', 'regular']);
+    const variantLines = [
+      !generic.has(String(chosenSize).trim().toLowerCase()) ? `*Size:* ${chosenSize}` : '',
+      !generic.has(String(chosenColor).trim().toLowerCase()) ? `*Colour:* ${chosenColor}` : ''
+    ].filter(Boolean).join('\n');
+    const text = `Hello HAVEITALL! 👋\nI would like to order the following item:\n\n*Product:* ${product.name}\n*Price:* ${formatPrice(product.price)}\n${variantLines ? `${variantLines}\n` : ''}*Quantity:* ${quantity}\n\nPlease confirm availability and payment details. Thank you!`;
     return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
   };
 

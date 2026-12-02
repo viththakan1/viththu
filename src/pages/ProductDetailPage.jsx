@@ -9,6 +9,11 @@ import { createSlug, toSlug, getBrandPath, getCategoryPath } from '../utils/prod
 import { SEO } from '../components/common/SEO';
 import { api } from '../services/api';
 import {
+  getVisibleVariantSections,
+  getEffectiveVariantPricing,
+  computeUnitPriceLabel
+} from '../utils/variantHelpers';
+import {
   Star,
   ShoppingBag,
   MessageCircle,
@@ -228,8 +233,9 @@ export const ProductDetailPage = () => {
   useEffect(() => {
     if (product) {
       setSelectedImage(product.image);
-      setSelectedSize((product.sizes && product.sizes[0]) || 'Standard');
-      setSelectedColor((product.colors && product.colors[0]) || 'Standard');
+      const { sizeOptions, colorOptions, showSizes, showColors } = getVisibleVariantSections(product);
+      setSelectedSize(showSizes && sizeOptions[0] ? sizeOptions[0].label : '');
+      setSelectedColor(showColors && colorOptions[0] ? colorOptions[0].name : '');
       setQuantity(1);
       window.scrollTo(0, 0);
     }
@@ -321,20 +327,29 @@ export const ProductDetailPage = () => {
     );
   }
 
-  const discountPercent = product.oldPrice
-    ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
-    : null;
+  const { showSizes, showColors, sizeOptions, colorOptions } = getVisibleVariantSections(product);
+  const {
+    price: effectivePrice,
+    oldPrice: effectiveOldPrice,
+    discountPercent
+  } = getEffectiveVariantPricing(product, selectedSize, selectedColor);
 
   const relatedProducts = products
     .filter(p => p.category === product.category && p.id !== product.id)
     .slice(0, 4);
 
   const handleAddToCart = () => {
-    addToCart(product, selectedSize, selectedColor, quantity);
+    const productWithVariantPrice = effectivePrice !== Number(product.price || 0)
+      ? { ...product, price: effectivePrice, oldPrice: effectiveOldPrice }
+      : product;
+    addToCart(productWithVariantPrice, selectedSize || 'Standard', selectedColor || 'Default', quantity);
   };
 
   const handleWhatsAppOrder = () => {
-    const url = getWhatsAppProductLink(product, selectedSize, selectedColor, quantity);
+    const productWithVariantPrice = effectivePrice !== Number(product.price || 0)
+      ? { ...product, price: effectivePrice, oldPrice: effectiveOldPrice }
+      : product;
+    const url = getWhatsAppProductLink(productWithVariantPrice, selectedSize || 'Standard', selectedColor || 'Default', quantity);
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
@@ -622,11 +637,11 @@ export const ProductDetailPage = () => {
           {/* Price */}
           <div className="p-4 rounded-2xl bg-cyan-50/50 border border-cyan-100 flex items-baseline gap-3">
             <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {formatPrice(product.price)}
+              {formatPrice(effectivePrice)}
             </span>
-            {product.oldPrice && (
+            {effectiveOldPrice && effectiveOldPrice > effectivePrice && (
               <span className="text-sm text-slate-400 line-through">
-                {formatPrice(product.oldPrice)}
+                {formatPrice(effectiveOldPrice)}
               </span>
             )}
             <span className="text-xs text-emerald-700 font-semibold ml-auto">
@@ -634,53 +649,158 @@ export const ProductDetailPage = () => {
             </span>
           </div>
 
-          {/* Color Selection */}
-          {product.colors && product.colors.length > 0 && (
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                Color Shade: <span className="text-cyan-700">{selectedColor}</span>
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {product.colors.map((color) => (
-                  <button
-                    key={color}
-                    onClick={() => setSelectedColor(color)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${selectedColor === color
-                      ? 'border-cyan-600 bg-cyan-600 text-white shadow-xs'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+          {/* Colour Shade Card Selector (shown only for colour-shade products) */}
+          {showColors && colorOptions.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-sm text-slate-500 font-medium">
+                  Colour:{' '}
+                  <span className="text-slate-900 font-bold uppercase tracking-tight">
+                    {selectedColor || colorOptions[0]?.name}
+                  </span>
+                </label>
+              </div>
+              <div className="flex gap-2.5 overflow-x-auto pb-1.5 no-scrollbar">
+                {colorOptions.map((colorObj) => {
+                  const isSelected = selectedColor === colorObj.name;
+                  return (
+                    <button
+                      key={colorObj.name}
+                      type="button"
+                      onClick={() => setSelectedColor(colorObj.name)}
+                      className={`w-[126px] sm:w-[138px] shrink-0 rounded-xl transition-all cursor-pointer flex flex-col justify-between overflow-hidden text-left ${
+                        isSelected
+                          ? 'border-2 border-blue-600 bg-blue-50/50 shadow-xs'
+                          : 'border border-slate-200 bg-white hover:border-slate-300'
                       }`}
-                  >
-                    {color}
-                  </button>
-                ))}
+                    >
+                      {/* Top Color Swatch */}
+                      <div className="p-2 pb-1.5 relative">
+                        <div
+                          className="aspect-square w-full rounded-lg relative overflow-hidden border border-black/5"
+                          style={{ backgroundColor: colorObj.hex }}
+                        >
+                          {colorObj.image && (
+                            <img
+                              src={optimizeProductImage(colorObj.image, 300, 90)}
+                              alt={colorObj.name}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                          {colorObj.badge && (
+                            <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-extrabold uppercase tracking-wide shadow-xs">
+                              {colorObj.badge}
+                            </span>
+                          )}
+                          {isSelected && (
+                            <span className="absolute top-0 right-0 bg-white rounded-bl-lg px-1.5 py-1 shadow-2xs flex items-center justify-center">
+                              <Check className="w-3.5 h-3.5 text-blue-600 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Middle Shade Name & Finish */}
+                      <div className="px-2.5 pb-2">
+                        <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate leading-snug">
+                          {colorObj.name}
+                        </div>
+                        {colorObj.finish && (
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {colorObj.finish}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Bottom Price Divider */}
+                      <div className="border-t border-slate-200/80 px-2.5 py-2 flex items-baseline gap-1.5 flex-wrap">
+                        <span className="text-xs sm:text-sm font-bold text-slate-900">
+                          {formatPrice(colorObj.price)}
+                        </span>
+                        {colorObj.oldPrice && colorObj.oldPrice > colorObj.price && (
+                          <span className="text-[11px] text-slate-400 line-through">
+                            {formatPrice(colorObj.oldPrice)}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Size Selection */}
-          {product.sizes && product.sizes.length > 0 && (
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Size: <span className="text-cyan-700">{selectedSize}</span>
+          {/* Size Card Selector (shown only for size products) */}
+          {showSizes && sizeOptions.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex justify-between items-center">
+                <label className="text-sm text-slate-500 font-medium">
+                  Size{sizeOptions[0]?.packLabel ? ` (${sizeOptions[0].packLabel})` : ' (Pack of 1)'}:{' '}
+                  <span className="text-slate-900 font-bold">
+                    {selectedSize || sizeOptions[0]?.label}
+                  </span>
                 </label>
-                <span className="text-[11px] text-cyan-600 hover:underline cursor-pointer">
-                  Size Guide
-                </span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {product.sizes.map((size) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={`min-w-12 px-3 py-2 rounded-xl text-xs font-bold border transition-all ${selectedSize === size
-                      ? 'border-cyan-600 bg-cyan-600 text-white shadow-xs'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+              <div className="flex gap-2.5 overflow-x-auto pb-1.5 no-scrollbar">
+                {sizeOptions.map((sizeObj) => {
+                  const isSelected = selectedSize === sizeObj.label;
+                  const unitLabel = computeUnitPriceLabel(sizeObj.label, sizeObj.price);
+                  const sizePctOff = sizeObj.oldPrice && sizeObj.oldPrice > sizeObj.price
+                    ? Math.round(((sizeObj.oldPrice - sizeObj.price) / sizeObj.oldPrice) * 100)
+                    : null;
+
+                  return (
+                    <button
+                      key={sizeObj.label}
+                      type="button"
+                      onClick={() => setSelectedSize(sizeObj.label)}
+                      className={`min-w-[126px] sm:min-w-[144px] shrink-0 rounded-xl transition-all cursor-pointer flex flex-col justify-between overflow-hidden text-left ${
+                        isSelected
+                          ? 'border-2 border-blue-600 bg-blue-50/50 shadow-xs'
+                          : 'border border-slate-200 bg-white hover:border-slate-300'
                       }`}
-                  >
-                    {size}
-                  </button>
-                ))}
+                    >
+                      {/* Top Size & Checkmark */}
+                      <div className="px-3 pt-3 pb-2.5 relative flex-1 flex flex-col justify-center">
+                        {isSelected && (
+                          <Check className="w-3.5 h-3.5 text-blue-600 stroke-[3] absolute top-2.5 right-2.5" />
+                        )}
+                        {sizeObj.badge && (
+                          <span className="inline-block self-start mb-1 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-extrabold uppercase tracking-wide">
+                            {sizeObj.badge}
+                          </span>
+                        )}
+                        <div className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight pr-4">
+                          {sizeObj.label}
+                        </div>
+                      </div>
+
+                      {/* Bottom Price & Unit Rate */}
+                      <div className="border-t border-slate-200/80 px-3 py-2.5">
+                        <div className="flex items-baseline gap-1.5 flex-wrap">
+                          <span className="text-xs sm:text-sm font-bold text-slate-900">
+                            {formatPrice(sizeObj.price)}
+                          </span>
+                          {sizeObj.oldPrice && sizeObj.oldPrice > sizeObj.price && (
+                            <span className="text-[11px] text-slate-400 line-through">
+                              {formatPrice(sizeObj.oldPrice)}
+                            </span>
+                          )}
+                          {sizePctOff && (
+                            <span className="text-[11px] font-semibold text-emerald-600">
+                              ({sizePctOff}% off)
+                            </span>
+                          )}
+                        </div>
+                        {unitLabel && (
+                          <div className="text-[11px] text-slate-500 mt-0.5 font-medium">
+                            {unitLabel}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

@@ -55,6 +55,23 @@ const ProductSchema = new mongoose.Schema({
   description: { type: String, default: '' },
   colors: [{ type: String }],
   sizes: [{ type: String }],
+  variantMode: { type: String, default: '' },
+  colorVariants: [{
+    name: { type: String },
+    hex: { type: String, default: '' },
+    finish: { type: String, default: '' },
+    price: { type: Number },
+    oldPrice: { type: Number },
+    badge: { type: String, default: '' },
+    image: { type: String, default: '' }
+  }],
+  sizeVariants: [{
+    label: { type: String },
+    price: { type: Number },
+    oldPrice: { type: Number },
+    badge: { type: String, default: '' },
+    packLabel: { type: String, default: '' }
+  }],
   inStock: { type: Boolean, default: true },
   stockQty: { type: Number, default: 10 },
   featured: { type: Boolean, default: false },

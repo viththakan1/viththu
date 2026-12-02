@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Check, MessageSquare } from 'lucide-react';
 import { getProductPath } from '../../utils/productUrl';
+import { isGenericSize, isGenericColor } from '../../utils/variantHelpers';
 import { proxyImageUrl } from '../../utils/imageProxy';
 
 export const CartDrawer = () => {
@@ -159,10 +160,16 @@ export const CartDrawer = () => {
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
-                        <span className="bg-slate-100 px-2 py-0.5 rounded">Size: {item.size}</span>
-                        <span className="bg-slate-100 px-2 py-0.5 rounded">Color: {item.color}</span>
-                      </div>
+                      {(!isGenericSize(item.size) || !isGenericColor(item.color)) && (
+                        <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
+                          {!isGenericSize(item.size) && (
+                            <span className="bg-slate-100 px-2 py-0.5 rounded">Size: {item.size}</span>
+                          )}
+                          {!isGenericColor(item.color) && (
+                            <span className="bg-slate-100 px-2 py-0.5 rounded">Colour: {item.color}</span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between mt-3">
