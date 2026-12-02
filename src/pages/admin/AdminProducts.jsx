@@ -26,7 +26,9 @@ import {
   Palette,
   Ruler,
   Calendar,
-  Loader2
+  Loader2,
+  Eye,
+  BarChart2
 } from 'lucide-react';
 import { processImagesFor4K } from '../../utils/imageOptimizer';
 import { DEPARTMENT_SUBCATEGORIES, matchesSubcategory } from '../../utils/departmentCategories';
@@ -1091,6 +1093,7 @@ export const AdminProducts = () => {
                 <th className="py-3.5 px-4">Formula / Type</th>
                 <th className="py-3.5 px-4">Price</th>
                 <th className="py-3.5 px-4">Stock</th>
+                <th className="py-3.5 px-4">Views</th>
                 <th className="py-3.5 px-4">Badge</th>
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
@@ -1174,6 +1177,12 @@ export const AdminProducts = () => {
                     </span>
                   </td>
                   <td className="py-3.5 px-4">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-100 text-[10px] font-bold">
+                      <Eye className="w-3 h-3 text-cyan-600" />
+                      <span>{Number(p.views || 0).toLocaleString()}</span>
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-4">
                     {p.badge ? (
                       <span className="bg-cyan-50 text-cyan-800 px-2 py-0.5 rounded text-[10px] font-bold">
                         {p.badge}
@@ -1184,6 +1193,13 @@ export const AdminProducts = () => {
                   </td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      <Link
+                        to={`/admin/product-analytics?productId=${encodeURIComponent(p.id)}`}
+                        className="p-1.5 text-slate-400 hover:text-emerald-700 rounded-lg hover:bg-emerald-50 transition-colors"
+                        title="View Customer Orders & Views"
+                      >
+                        <BarChart2 className="w-4 h-4" />
+                      </Link>
                       <button
                         onClick={() => handleOpenEdit(p)}
                         className="p-1.5 text-slate-400 hover:text-cyan-700 rounded-lg hover:bg-cyan-50 transition-colors"

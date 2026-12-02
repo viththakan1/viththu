@@ -17,7 +17,8 @@ import {
   Bell,
   Building,
   Truck,
-  RefreshCw
+  RefreshCw,
+  BarChart2
 } from 'lucide-react';
 
 const hasValidAdminToken = () => {
@@ -92,6 +93,7 @@ export const AdminLayout = () => {
       icon: <ShoppingBag className="w-4 h-4" />,
       badge: orders.filter(o => o.status === 'Payment Review' || o.status === 'Processing').length
     },
+    { name: 'Product Analytics', path: '/admin/product-analytics', icon: <BarChart2 className="w-4 h-4" /> },
     {
       name: 'Vendors',
       path: '/admin/vendors',

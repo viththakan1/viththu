@@ -69,7 +69,13 @@ export const AdminDashboard = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to="/admin/product-analytics"
+            className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-cyan-400 text-slate-800 font-bold text-xs shadow-2xs transition-colors"
+          >
+            Product Views &amp; Orders
+          </Link>
           <Link
             to="/admin/products"
             className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-sm transition-colors"

@@ -69,6 +69,7 @@ export const api = {
   // Products
   getProducts: (params = '') => request(`/products${params ? `?${params}` : ''}`),
   getProduct: (id) => request(`/products/${id}`),
+  trackProductView: (identifier) => request(`/products/${encodeURIComponent(identifier)}/view`, { method: 'POST' }),
   createProduct: (data) => request('/products', { method: 'POST', body: JSON.stringify(data) }),
   bulkCreateProducts: (products, replaceExisting = false) => request('/products/bulk', { method: 'POST', body: JSON.stringify({ products, replaceExisting }) }),
   updateProduct: (id, data) => request(`/products/${id}`, { method: 'PUT', body: JSON.stringify(data) }),

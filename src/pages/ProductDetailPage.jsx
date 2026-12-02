@@ -196,6 +196,20 @@ export const ProductDetailPage = () => {
     }
   }, [product, rawParam, navigate]);
 
+  // Track customer view once per browser tab session for admin analytics
+  useEffect(() => {
+    const identifier = product?.id || product?.slug || product?._id;
+    if (!identifier) return;
+    const storageKey = `viewed_prod_${identifier}`;
+    try {
+      if (sessionStorage.getItem(storageKey)) return;
+      sessionStorage.setItem(storageKey, '1');
+    } catch {
+      // Ignore sessionStorage restrictions in private mode
+    }
+    api.trackProductView(identifier).catch(() => {});
+  }, [product?.id, product?.slug, product?._id]);
+
   const [selectedImage, setSelectedImage] = useState('');
   const [activeVideoUrl, setActiveVideoUrl] = useState('');
   const [showAllThumbnails, setShowAllThumbnails] = useState(false);

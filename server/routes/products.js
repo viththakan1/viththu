@@ -123,6 +123,46 @@ router.get('/:identifier', async (req, res) => {
   }
 });
 
+// Increment product view counter atomically when customer views product page
+router.post('/:identifier/view', async (req, res) => {
+  try {
+    const rawParam = decodeURIComponent(req.params.identifier || '').trim();
+    if (!rawParam) {
+      return res.status(400).json({ error: 'Product identifier is required' });
+    }
+    const cleanSlug = toSlug(rawParam);
+    const filters = [
+      { id: rawParam },
+      { slug: cleanSlug }
+    ];
+    if (rawParam !== cleanSlug) {
+      filters.push({ slug: rawParam });
+    }
+    if (mongoose.Types.ObjectId.isValid(rawParam)) {
+      filters.push({ _id: rawParam });
+    }
+
+    const updated = await Product.findOneAndUpdate(
+      { $or: filters },
+      { $inc: { views: 1 }, $set: { lastViewedAt: new Date() } },
+      { new: true }
+    ).select('id slug views lastViewedAt').lean();
+
+    if (!updated) {
+      return res.status(200).json({ success: false, views: 0 });
+    }
+
+    res.json({
+      success: true,
+      id: updated.id,
+      views: Number(updated.views) || 0,
+      lastViewedAt: updated.lastViewedAt
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Helper to ensure fresh image URLs with timestamp versioning for Google Image indexing
 const versionImageUrl = (url, timestamp = Date.now()) => {
   if (!url || typeof url !== 'string' || url.startsWith('data:')) return url;
