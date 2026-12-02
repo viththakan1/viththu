@@ -30,7 +30,8 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-  Calendar
+  Calendar,
+  Play
 } from 'lucide-react';
 
 export const matchesProductSlugOrIdentifier = (p, identifier) => {
@@ -195,6 +196,8 @@ export const ProductDetailPage = () => {
   }, [product, rawParam, navigate]);
 
   const [selectedImage, setSelectedImage] = useState('');
+  const [activeVideoUrl, setActiveVideoUrl] = useState('');
+  const [showAllThumbnails, setShowAllThumbnails] = useState(false);
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -233,6 +236,8 @@ export const ProductDetailPage = () => {
   useEffect(() => {
     if (product) {
       setSelectedImage(product.image);
+      setActiveVideoUrl('');
+      setShowAllThumbnails(false);
       const { sizeOptions, colorOptions, showSizes, showColors } = getVisibleVariantSections(product);
       setSelectedSize(showSizes && sizeOptions[0] ? sizeOptions[0].label : '');
       setSelectedColor(showColors && colorOptions[0] ? colorOptions[0].name : '');
@@ -244,6 +249,16 @@ export const ProductDetailPage = () => {
   const galleryImages = (product?.images && product.images.length > 0)
     ? product.images
     : [product?.image].filter(Boolean);
+
+  const productVideos = Array.isArray(product?.videos) && product.videos.length > 0
+    ? product.videos.filter(Boolean)
+    : (product?.videoUrl ? [product.videoUrl] : []);
+
+  const MAX_VISIBLE_THUMBS = 5;
+  const visibleThumbnails = showAllThumbnails
+    ? galleryImages
+    : galleryImages.slice(0, MAX_VISIBLE_THUMBS);
+  const hiddenThumbCount = Math.max(0, galleryImages.length - MAX_VISIBLE_THUMBS);
 
   const currentImageIndex = Math.max(0, galleryImages.indexOf(selectedImage));
 
@@ -437,57 +452,117 @@ export const ProductDetailPage = () => {
       <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start">
         {/* 50% Product Image Gallery Side */}
         <div className="w-full lg:w-1/2 space-y-4">
-          <div className="flex flex-col sm:flex-row gap-4 items-start">
-            {/* Multi-Image Thumbnails: Hidden on mobile ('not show below the big image'), vertical bar on sm/md/lg */}
-            {galleryImages.length > 1 && (
-              <div className="hidden sm:flex sm:flex-col gap-2.5 sm:overflow-y-auto w-full sm:w-20 md:w-24 shrink-0 max-h-[65vh] no-scrollbar py-1">
-                {galleryImages.map((img, idx) => (
+          <div className="flex flex-col sm:flex-row gap-3.5 sm:gap-4 items-start">
+            {/* Left Vertical Square Thumbnail Rail */}
+            {(galleryImages.length > 0 || productVideos.length > 0) && (
+              <div className="hidden sm:flex sm:flex-col gap-2.5 w-16 shrink-0 py-0.5">
+                {visibleThumbnails.map((img, idx) => {
+                  const isActive = !activeVideoUrl && selectedImage === img;
+                  return (
+                    <React.Fragment key={`${img}-${idx}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveVideoUrl('');
+                          setSelectedImage(img);
+                        }}
+                        onMouseEnter={() => {
+                          if (!activeVideoUrl) setSelectedImage(img);
+                        }}
+                        className={`relative w-16 h-16 rounded-xl bg-white p-1.5 transition-all shrink-0 overflow-hidden cursor-pointer flex items-center justify-center ${
+                          isActive
+                            ? 'border-2 border-[#0e86a4] ring-1 ring-[#0e86a4]/15 shadow-xs'
+                            : 'border border-slate-200/90 hover:border-slate-300'
+                        }`}
+                        title={`View angle ${idx + 1}`}
+                      >
+                        <img
+                          src={optimizeProductImage(img, 320, 90)}
+                          alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka - View ${idx + 1}`}
+                          className="w-full h-full object-contain rounded-lg"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </button>
+
+                      {/* Optional Video Thumbnail Slot right below first thumbnail */}
+                      {idx === 0 && productVideos.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveVideoUrl(productVideos[0])}
+                          className="flex flex-col items-center gap-1 group/vid cursor-pointer shrink-0"
+                          title={`Watch ${productVideos.length} product video${productVideos.length > 1 ? 's' : ''}`}
+                        >
+                          <div className={`w-16 h-16 rounded-xl bg-[#3d292a] flex items-center justify-center shadow-xs transition-all ${
+                            activeVideoUrl
+                              ? 'border-2 border-[#0e86a4] ring-1 ring-[#0e86a4]/20'
+                              : 'border border-slate-200/50 group-hover/vid:bg-[#4e3536]'
+                          }`}>
+                            <span className="w-8 h-8 rounded-full bg-white/85 flex items-center justify-center shadow-xs">
+                              <Play className="w-4 h-4 text-[#3d292a] fill-[#3d292a] ml-0.5" />
+                            </span>
+                          </div>
+                          <span className="text-[9px] font-bold uppercase tracking-tight text-slate-700 leading-none">
+                            {productVideos.length} VIDEO{productVideos.length > 1 ? 'S' : ''}
+                          </span>
+                        </button>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+
+                {/* Overflow +N Tile */}
+                {!showAllThumbnails && hiddenThumbCount > 0 && (
                   <button
-                    key={idx}
                     type="button"
-                    onClick={() => setSelectedImage(img)}
-                    onMouseEnter={() => setSelectedImage(img)}
-                    className={`relative aspect-[3/4] w-16 sm:w-full rounded-md overflow-hidden border-2 transition-all shrink-0 group ${selectedImage === img
-                      ? 'border-cyan-600 ring-2 ring-cyan-500/20 shadow-sm scale-102'
-                      : 'border-slate-200/80 opacity-70 hover:opacity-100 hover:border-slate-300'
-                      }`}
-                    title={`View angle ${idx + 1}`}
+                    onClick={() => setShowAllThumbnails(true)}
+                    className="w-16 h-16 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/90 text-slate-700 font-semibold text-sm flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    title={`Show ${hiddenThumbCount} more image${hiddenThumbCount > 1 ? 's' : ''}`}
                   >
-                    <img
-                      src={optimizeProductImage(img, 320, 90)}
-                      alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka - View ${idx + 1}`}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    {selectedImage === img && (
-                      <div className="absolute inset-0 bg-cyan-600/10 pointer-events-none" />
-                    )}
+                    +{hiddenThumbCount}
                   </button>
-                ))}
+                )}
               </div>
             )}
 
-            {/* Main Showcase Image: Full Size Coverage with touch swipe & side-tap support */}
+            {/* Main Showcase Image: Pure White Card matching reference */}
             <div
-              className="relative flex-1 w-full min-h-[420px] sm:min-h-[520px] h-[65vh] sm:h-[72vh] max-h-[760px] flex items-center justify-center rounded-2xl overflow-hidden bg-white shadow-xs border border-slate-200/80 group select-none p-2 sm:p-4"
+              className="relative flex-1 w-full aspect-square max-h-[600px] flex items-center justify-center rounded-xl overflow-hidden bg-white shadow-[0_6px_28px_rgba(15,23,42,0.07)] border border-slate-100 group select-none p-6 sm:p-10"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
-              <img
-                src={optimizeProductImage(selectedImage || product.image, 2400, 95)}
-                srcSet={getProductSrcSet(selectedImage || product.image)}
-                sizes="(max-width: 1024px) 100vw, 55vw"
-                alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`}
-                decoding="async"
-                fetchPriority="high"
-                className="w-full h-full max-h-[72vh] object-contain object-center transition-transform duration-500 group-hover:scale-[1.02] cursor-zoom-in select-none"
-                style={{ imageRendering: '-webkit-optimize-contrast', transform: 'translateZ(0)' }}
-                onClick={() => setIsLightboxOpen(true)}
-              />
+              {activeVideoUrl ? (
+                <div className="w-full h-full flex items-center justify-center bg-black rounded-lg overflow-hidden relative">
+                  <video
+                    src={activeVideoUrl}
+                    controls
+                    autoPlay
+                    className="w-full h-full object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActiveVideoUrl('')}
+                    className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-white/90 text-slate-900 text-xs font-bold shadow-md cursor-pointer"
+                  >
+                    Back to Photos
+                  </button>
+                </div>
+              ) : (
+                <img
+                  src={optimizeProductImage(selectedImage || product.image, 2400, 95)}
+                  srcSet={getProductSrcSet(selectedImage || product.image)}
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`}
+                  decoding="async"
+                  fetchPriority="high"
+                  className="w-full h-full object-contain object-center transition-transform duration-500 group-hover:scale-[1.03] cursor-zoom-in select-none"
+                  style={{ imageRendering: '-webkit-optimize-contrast', transform: 'translateZ(0)' }}
+                  onClick={() => setIsLightboxOpen(true)}
+                />
+              )}
 
               {/* Mobile Navigation Zones: Left 25% = Prev, Center 50% = Full Size, Right 25% = Next */}
-              {galleryImages.length > 1 ? (
+              {!activeVideoUrl && (galleryImages.length > 1 ? (
                 <div className="sm:hidden absolute inset-0 z-10 flex">
                   <div
                     onClick={handlePrevImage}
@@ -511,69 +586,63 @@ export const ProductDetailPage = () => {
                   className="sm:hidden absolute inset-0 z-10 cursor-pointer active:bg-black/5 transition-colors"
                   aria-label="View full size photo"
                 />
-              )}
+              ))}
 
-              {/* Badges */}
-              <div className="absolute top-4 left-4 flex flex-col gap-1.5 z-20 pointer-events-none">
-                {product.badge && (
-                  <span className="px-3 py-1 text-xs font-bold rounded-lg uppercase tracking-wider bg-white/95 text-cyan-900 shadow-md border border-cyan-100 backdrop-blur-xs">
-                    {product.badge}
+              {/* Top-Left Coral Discount Badge + Optional Product Badge */}
+              <div className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 flex flex-col items-start gap-1.5 z-20 pointer-events-none">
+                {discountPercent && (
+                  <span className="px-3 py-1 text-xs font-bold rounded-md bg-[#eb5b4c] text-white shadow-2xs tracking-wide">
+                    {discountPercent}% OFF
                   </span>
                 )}
-                {discountPercent && (
-                  <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-500 text-white shadow-md">
-                    {discountPercent}% OFF
+                {product.badge && (
+                  <span className="px-2.5 py-0.5 text-[10px] font-bold rounded-md uppercase tracking-wider bg-slate-900/90 text-white shadow-2xs">
+                    {product.badge}
                   </span>
                 )}
               </div>
 
-              {/* Floating Fullscreen Zoom button */}
-              <button
-                type="button"
-                onClick={() => setIsLightboxOpen(true)}
-                className="absolute top-3.5 right-3.5 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 shadow-md backdrop-blur-md transition-all z-20 hover:scale-105 cursor-pointer border border-slate-200/80 group/zoom"
-                title="Click to View Full Size 4K Image"
-              >
-                <Maximize2 className="w-3.5 h-3.5 text-cyan-700 group-hover/zoom:scale-110 transition-transform" />
-                <span className="text-[11px] font-bold text-slate-700">Full Size</span>
-              </button>
+              {/* Hover-only Fullscreen Zoom button (clean white canvas at rest) */}
+              {!activeVideoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setIsLightboxOpen(true)}
+                  className="hidden sm:flex absolute top-3.5 right-3.5 items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-700 shadow-sm opacity-0 group-hover:opacity-100 transition-all z-20 hover:scale-105 cursor-pointer border border-slate-200/80"
+                  title="Click to View Full Size 4K Image"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-slate-700" />
+                </button>
+              )}
 
-              {/* Next / Previous Floating Arrows: Desktop only, hidden on mobile */}
-              {galleryImages.length > 1 && (
+              {/* Next / Previous Floating Arrows: Desktop hover only */}
+              {!activeVideoUrl && galleryImages.length > 1 && (
                 <>
                   <button
                     type="button"
                     onClick={handlePrevImage}
-                    className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/85 hover:bg-white text-slate-800 shadow-lg backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-20 items-center justify-center cursor-pointer"
+                    className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 hover:bg-white text-slate-800 shadow-md border border-slate-100 opacity-0 group-hover:opacity-100 transition-all hover:scale-105 z-20 items-center justify-center cursor-pointer"
                     aria-label="Previous photo"
                   >
-                    <ChevronLeft className="w-5 h-5 text-slate-800" />
+                    <ChevronLeft className="w-4 h-4 text-slate-800" />
                   </button>
                   <button
                     type="button"
                     onClick={handleNextImage}
-                    className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/85 hover:bg-white text-slate-800 shadow-lg backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-20 items-center justify-center cursor-pointer"
+                    className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 hover:bg-white text-slate-800 shadow-md border border-slate-100 opacity-0 group-hover:opacity-100 transition-all hover:scale-105 z-20 items-center justify-center cursor-pointer"
                     aria-label="Next photo"
                   >
-                    <ChevronRight className="w-5 h-5 text-slate-800" />
+                    <ChevronRight className="w-4 h-4 text-slate-800" />
                   </button>
                 </>
               )}
 
-              {/* Floating Image Counter Badge */}
-              {galleryImages.length > 1 && (
-                <div className="absolute bottom-4 right-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[11px] font-semibold tracking-wider z-20 pointer-events-none">
-                  {currentImageIndex + 1} / {galleryImages.length}
-                </div>
-              )}
-
               {/* Mobile Swipe Dot Indicators */}
-              {galleryImages.length > 1 && (
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:hidden z-20 pointer-events-none">
+              {!activeVideoUrl && galleryImages.length > 1 && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:hidden z-20 pointer-events-none">
                   {galleryImages.map((_, idx) => (
                     <span
                       key={idx}
-                      className={`h-1.5 rounded-full transition-all ${idx === currentImageIndex ? 'w-5 bg-white shadow-sm' : 'w-1.5 bg-white/50'
+                      className={`h-1.5 rounded-full transition-all ${idx === currentImageIndex ? 'w-5 bg-[#0e86a4]' : 'w-1.5 bg-slate-300'
                         }`}
                     />
                   ))}
