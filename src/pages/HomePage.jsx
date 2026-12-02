@@ -186,8 +186,18 @@ export const HomePage = () => {
           </Link>
         </div>
 
-        {/* Mobile View: 4-column compact white cards with centered image & title */}
-        <div className="grid grid-cols-4 gap-2 md:hidden">
+        {/* Mobile View: 2 rows with 4 columns visible; any additional categories scroll horizontally */}
+        <div
+          className={
+            categories.length > 0 && categories.length <= 4
+              ? 'grid grid-cols-4 gap-2 md:hidden'
+              : `grid grid-rows-2 grid-flow-col gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar md:hidden ${
+                  categories.length > 8
+                    ? 'auto-cols-[calc((100%-1.5rem)/4.18)]'
+                    : 'auto-cols-[calc((100%-1.5rem)/4)]'
+                }`
+          }
+        >
           {loading && categories.length === 0 ? (
             Array.from({ length: 8 }).map((_, i) => (
               <div
@@ -203,7 +213,7 @@ export const HomePage = () => {
               <Link
                 key={cat.id}
                 to={getCategoryPath(cat.name)}
-                className="group bg-white rounded-xl border border-slate-200/90 hover:border-cyan-300 shadow-2xs transition-all duration-200 flex flex-col items-center px-1.5 pt-2.5 pb-2 text-center"
+                className="group snap-start bg-white rounded-xl border border-slate-200/90 hover:border-cyan-300 shadow-2xs transition-all duration-200 flex flex-col items-center px-1.5 pt-2.5 pb-2 text-center"
               >
                 <div className="w-full h-12 flex items-center justify-center overflow-hidden mb-1.5">
                   <img
