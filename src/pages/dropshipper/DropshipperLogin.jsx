@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
 import {
+  sanitizeNameInput,
+  sanitizePhoneInput,
+  validateName,
+  validateEmail,
+  validatePhone
+} from '../../utils/formValidation';
+import {
   Truck,
   ArrowRight,
   Lock,
@@ -43,9 +50,14 @@ export const DropshipperLogin = () => {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
+    const emailErr = validateEmail(loginEmail, { required: true });
+    if (emailErr) {
+      setLoginAlert({ type: 'error', message: emailErr });
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const res = await dropshipperLogin(loginEmail, loginPassword);
+      const res = await dropshipperLogin(loginEmail.trim(), loginPassword);
       if (res.success) {
         navigate('/dropshipper');
       } else {
@@ -62,6 +74,16 @@ export const DropshipperLogin = () => {
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
+    const nameErr = validateName(regName, 'Full Name');
+    const emailErr = validateEmail(regEmail, { required: true });
+    const phoneErr = validatePhone(regPhone, { required: true, label: 'WhatsApp Contact Phone' });
+    if (nameErr || emailErr || phoneErr) {
+      setLoginAlert({
+        type: 'error',
+        message: nameErr || emailErr || phoneErr
+      });
+      return;
+    }
     if (String(regPassword).length < 6) {
       setLoginAlert({
         type: 'error',
@@ -72,11 +94,11 @@ export const DropshipperLogin = () => {
     setIsSubmitting(true);
     try {
       const res = await dropshipperRegister({
-        name: regName,
-        storeName: regStoreName,
-        email: regEmail,
+        name: regName.trim(),
+        storeName: regStoreName.trim(),
+        email: regEmail.trim(),
         password: regPassword,
-        phone: regPhone,
+        phone: regPhone.trim(),
         bankName: regBankName,
         accountNumber: regAccountNo,
         accountHolder: regAccountHolder
@@ -309,7 +331,7 @@ export const DropshipperLogin = () => {
                 type="text"
                 required
                 value={regName}
-                onChange={e => setRegName(e.target.value)}
+                onChange={e => setRegName(sanitizeNameInput(e.target.value))}
                 placeholder="Kasun Senanayake"
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-500 bg-slate-50/50"
               />
@@ -364,10 +386,13 @@ export const DropshipperLogin = () => {
                   WhatsApp Contact Phone *
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={15}
                   required
                   value={regPhone}
-                  onChange={e => setRegPhone(e.target.value)}
+                  onChange={e => setRegPhone(sanitizePhoneInput(e.target.value))}
                   placeholder="0770001234"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-500 bg-slate-50/50"
                 />

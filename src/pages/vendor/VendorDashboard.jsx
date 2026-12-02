@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { ShippingWaybill } from '../../components/common/ShippingWaybill';
+import { sanitizePhoneInput, validatePhone } from '../../utils/formValidation';
 import {
   TrendingUp,
   Package,
@@ -1244,6 +1245,11 @@ export const VendorDashboard = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const phoneErr = validatePhone(vendor.phone, { required: true, label: 'Pickup Contact Phone' });
+              if (phoneErr) {
+                showToast(phoneErr, 'error');
+                return;
+              }
               showToast('Store profile details updated!');
             }}
             className="space-y-4 text-xs"
@@ -1259,11 +1265,14 @@ export const VendorDashboard = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Pickup Contact Phone:</label>
+              <label className="block font-bold text-slate-700 mb-1">Pickup Contact Phone (Numbers only):</label>
               <input
-                type="text"
+                type="tel"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={15}
                 value={vendor.phone}
-                onChange={e => updateVendor(vendor.id, { phone: e.target.value })}
+                onChange={e => updateVendor(vendor.id, { phone: sanitizePhoneInput(e.target.value) })}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500"
               />
             </div>

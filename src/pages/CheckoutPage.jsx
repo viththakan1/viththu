@@ -4,6 +4,13 @@ import { useStore } from '../context/StoreContext';
 import { ShippingWaybill } from '../components/common/ShippingWaybill';
 import { FARDAR_CITIES_BY_DISTRICT } from '../utils/fardarCities';
 import {
+  sanitizeNameInput,
+  sanitizePhoneInput,
+  validateName,
+  validateEmail,
+  validatePhone
+} from '../utils/formValidation';
+import {
   CheckCircle2,
   CreditCard,
   Truck,
@@ -33,23 +40,24 @@ export const CheckoutPage = () => {
 
   // Form State
   const [formData, setFormData] = useState({
-    fullName: currentCustomer?.name || '',
-    phone: currentCustomer?.phone1 || currentCustomer?.phone2 || '',
+    fullName: sanitizeNameInput(currentCustomer?.name || ''),
+    phone: sanitizePhoneInput(currentCustomer?.phone1 || currentCustomer?.phone2 || ''),
     email: currentCustomer?.email || '',
     address: currentCustomer?.address || '',
     city: currentCustomer?.district || 'Colombo',
-    postalCode: '',
     notes: '',
     paymentMethod: 'Cash on Delivery'
   });
+
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Auto populate if customer signs in while on checkout
   useEffect(() => {
     if (currentCustomer) {
       setFormData(prev => ({
         ...prev,
-        fullName: prev.fullName || currentCustomer.name || '',
-        phone: prev.phone || currentCustomer.phone1 || currentCustomer.phone2 || '',
+        fullName: prev.fullName || sanitizeNameInput(currentCustomer.name || ''),
+        phone: prev.phone || sanitizePhoneInput(currentCustomer.phone1 || currentCustomer.phone2 || ''),
         email: prev.email || currentCustomer.email || '',
         address: prev.address || currentCustomer.address || '',
         city: prev.city || currentCustomer.district || 'Colombo'
@@ -89,7 +97,28 @@ export const CheckoutPage = () => {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    let nextValue = value;
+    if (name === 'fullName') {
+      nextValue = sanitizeNameInput(value);
+    } else if (name === 'phone') {
+      nextValue = sanitizePhoneInput(value);
+    }
+    setFormData(prev => ({ ...prev, [name]: nextValue }));
+    if (fieldErrors[name]) {
+      setFieldErrors(prev => ({ ...prev, [name]: '' }));
+    }
+  };
+
+  const validateCheckoutField = (field, value) => {
+    if (field === 'fullName') return validateName(value, 'Full Name');
+    if (field === 'phone') return validatePhone(value, { required: true, label: 'Phone number' });
+    if (field === 'email') return validateEmail(value, { required: false, label: 'Email address' });
+    return '';
+  };
+
+  const handleFieldBlur = (field) => {
+    const err = validateCheckoutField(field, formData[field]);
+    setFieldErrors(prev => ({ ...prev, [field]: err }));
   };
 
   const handleCopyBank = () => {
@@ -105,8 +134,18 @@ export const CheckoutPage = () => {
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
 
-    if (!formData.fullName || !formData.phone || !formData.address) {
-      showToast('Please fill in your name, phone number, and delivery address.', 'error');
+    const nameErr = validateName(formData.fullName, 'Full Name');
+    const phoneErr = validatePhone(formData.phone, { required: true, label: 'Phone number' });
+    const emailErr = validateEmail(formData.email, { required: false, label: 'Email address' });
+
+    if (nameErr || phoneErr || emailErr) {
+      setFieldErrors({ fullName: nameErr, phone: phoneErr, email: emailErr });
+      showToast(nameErr || phoneErr || emailErr, 'error');
+      return;
+    }
+
+    if (!formData.address.trim() || !formData.city) {
+      showToast('Please fill in your delivery address and city.', 'error');
       return;
     }
 
@@ -114,14 +153,13 @@ export const CheckoutPage = () => {
 
     try {
       const order = await createOrder({
-        customer: formData.fullName,
-        phone: formData.phone,
-        email: formData.email || currentCustomer?.email || 'customer@store.lk',
+        customer: formData.fullName.trim(),
+        phone: formData.phone.trim(),
+        email: formData.email.trim() || currentCustomer?.email || 'customer@store.lk',
         customerId: currentCustomer?.id || null,
-        customerEmail: currentCustomer?.email || formData.email || '',
-        address: `${formData.address}, ${formData.city} ${formData.postalCode || ''}`,
+        customerEmail: currentCustomer?.email || formData.email.trim() || '',
+        address: `${formData.address.trim()}, ${formData.city}`,
         city: formData.city,
-        postalCode: formData.postalCode || '',
         products: cart.map(item => ({
           id: item.product?.id,
           name: `${item.product?.name || 'Product'} (${item.size || 'Standard'}, ${item.color || 'Standard'})`,
@@ -243,24 +281,43 @@ export const CheckoutPage = () => {
                   name="fullName"
                   value={formData.fullName}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('fullName')}
                   placeholder="e.g. Priyantha Jayasuriya"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none ${
+                    fieldErrors.fullName
+                      ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30'
+                      : 'border-slate-200 focus:border-cyan-500'
+                  }`}
                 />
+                {fieldErrors.fullName && (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.fullName}</p>
+                )}
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Phone Number (for Courier & WhatsApp) *
+                  Phone Number (Numbers only, for Courier & WhatsApp) *
                 </label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={15}
                   required
                   name="phone"
                   value={formData.phone}
                   onChange={handleInputChange}
-                  placeholder="e.g. +94 77 123 4567"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+                  onBlur={() => handleFieldBlur('phone')}
+                  placeholder="e.g. 0771234567"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none ${
+                    fieldErrors.phone
+                      ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30'
+                      : 'border-slate-200 focus:border-cyan-500'
+                  }`}
                 />
+                {fieldErrors.phone && (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.phone}</p>
+                )}
               </div>
 
               <div>
@@ -272,9 +329,17 @@ export const CheckoutPage = () => {
                   name="email"
                   value={formData.email}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('email')}
                   placeholder="e.g. priyantha@gmail.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none ${
+                    fieldErrors.email
+                      ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30'
+                      : 'border-slate-200 focus:border-cyan-500'
+                  }`}
                 />
+                {fieldErrors.email && (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.email}</p>
+                )}
               </div>
 
               <div className="sm:col-span-2">
@@ -292,7 +357,7 @@ export const CheckoutPage = () => {
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
                   <span>City / Delivery Town (Fardar Express) *</span>
                   <span className="text-[10px] text-cyan-700 font-bold bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200">Official Cities</span>
@@ -318,20 +383,6 @@ export const CheckoutPage = () => {
                 <p className="text-[10px] text-slate-400 mt-1">
                   Verified Sri Lankan destination for Fardar Express Domestic.
                 </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Postal Code
-                </label>
-                <input
-                  type="text"
-                  name="postalCode"
-                  value={formData.postalCode}
-                  onChange={handleInputChange}
-                  placeholder="e.g. 00300"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500"
-                />
               </div>
 
               <div className="sm:col-span-2">

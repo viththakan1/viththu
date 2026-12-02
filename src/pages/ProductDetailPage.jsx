@@ -13,6 +13,7 @@ import {
   getEffectiveVariantPricing,
   computeUnitPriceLabel
 } from '../utils/variantHelpers';
+import { sanitizeNameInput, validateName } from '../utils/formValidation';
 import {
   Star,
   ShoppingBag,
@@ -214,7 +215,12 @@ export const ProductDetailPage = () => {
 
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
-    if (!newReviewAuthor.trim() || !newReviewComment.trim()) {
+    const authorErr = validateName(newReviewAuthor, 'Your Name');
+    if (authorErr) {
+      showToast(authorErr, 'error');
+      return;
+    }
+    if (!newReviewComment.trim()) {
       showToast('Please enter your name and comment', 'error');
       return;
     }
@@ -1213,7 +1219,7 @@ export const ProductDetailPage = () => {
                       placeholder="Your Name *"
                       required
                       value={newReviewAuthor}
-                      onChange={(e) => setNewReviewAuthor(e.target.value)}
+                      onChange={(e) => setNewReviewAuthor(sanitizeNameInput(e.target.value))}
                       className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-cyan-600"
                     />
                     <input

@@ -4,6 +4,12 @@ import { useStore } from '../../context/StoreContext';
 import { ShippingWaybill } from '../../components/common/ShippingWaybill';
 import { ALL_FARDAR_CITIES } from '../../utils/fardarCities';
 import {
+  sanitizeNameInput,
+  sanitizePhoneInput,
+  validateName,
+  validatePhone
+} from '../../utils/formValidation';
+import {
   Truck,
   Package,
   ShoppingBag,
@@ -207,13 +213,21 @@ export const DropshipperDashboard = () => {
       return;
     }
 
-    if (!customerName.trim()) {
-      showToast('Please enter the customer name', 'error');
+    const nameErr = validateName(customerName, 'Customer Full Name');
+    if (nameErr) {
+      showToast(nameErr, 'error');
       return;
     }
 
-    if (!customerPhone.trim()) {
-      showToast('Please enter the customer mobile number', 'error');
+    const phoneErr = validatePhone(customerPhone, { required: true, label: 'Customer mobile number' });
+    if (phoneErr) {
+      showToast(phoneErr, 'error');
+      return;
+    }
+
+    const altPhoneErr = validatePhone(customerAltPhone, { required: false, label: 'Alternate contact number' });
+    if (altPhoneErr) {
+      showToast(altPhoneErr, 'error');
       return;
     }
 
@@ -817,7 +831,7 @@ export const DropshipperDashboard = () => {
                         type="text"
                         required
                         value={customerName}
-                        onChange={e => setCustomerName(e.target.value)}
+                        onChange={e => setCustomerName(sanitizeNameInput(e.target.value))}
                         placeholder="e.g. Kasun Fernando"
                         className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-medium text-xs"
                       />
@@ -826,13 +840,16 @@ export const DropshipperDashboard = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold text-slate-700 mb-1">
-                          Primary Mobile (10-digits) *
+                          Primary Mobile (Numbers only) *
                         </label>
                         <input
                           type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={15}
                           required
                           value={customerPhone}
-                          onChange={e => setCustomerPhone(e.target.value)}
+                          onChange={e => setCustomerPhone(sanitizePhoneInput(e.target.value))}
                           placeholder="0771234567"
                           className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-mono font-medium text-xs"
                         />
@@ -840,12 +857,15 @@ export const DropshipperDashboard = () => {
 
                       <div>
                         <label className="block font-bold text-slate-700 mb-1">
-                          Alternate Contact (Optional)
+                          Alternate Contact (Numbers only)
                         </label>
                         <input
                           type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={15}
                           value={customerAltPhone}
-                          onChange={e => setCustomerAltPhone(e.target.value)}
+                          onChange={e => setCustomerAltPhone(sanitizePhoneInput(e.target.value))}
                           placeholder="0719876543"
                           className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-mono font-medium text-xs"
                         />
@@ -1125,6 +1145,11 @@ export const DropshipperDashboard = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const phoneErr = validatePhone(currentDropshipper.phone, { required: true, label: 'Sender WhatsApp Phone' });
+              if (phoneErr) {
+                showToast(phoneErr, 'error');
+                return;
+              }
               showToast('Reseller store settings saved!');
             }}
             className="space-y-4 text-xs"
@@ -1140,11 +1165,14 @@ export const DropshipperDashboard = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Sender WhatsApp Phone Number:</label>
+              <label className="block font-bold text-slate-700 mb-1">Sender WhatsApp Phone Number (Numbers only):</label>
               <input
-                type="text"
+                type="tel"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={15}
                 value={currentDropshipper.phone}
-                onChange={e => updateDropshipper(currentDropshipper.id, { phone: e.target.value })}
+                onChange={e => updateDropshipper(currentDropshipper.id, { phone: sanitizePhoneInput(e.target.value) })}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold"
               />
             </div>

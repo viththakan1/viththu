@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
 import {
+  sanitizePhoneInput,
+  validateEmail,
+  validatePhone
+} from '../../utils/formValidation';
+import {
   Store,
   ArrowRight,
   Lock,
@@ -45,9 +50,14 @@ export const VendorLogin = () => {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
+    const emailErr = validateEmail(loginEmail, { required: true });
+    if (emailErr) {
+      setLoginAlert({ type: 'error', message: emailErr });
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const res = await vendorLogin(loginEmail, loginPassword);
+      const res = await vendorLogin(loginEmail.trim(), loginPassword);
       if (res.success) {
         navigate('/vendor');
       } else {
@@ -64,6 +74,15 @@ export const VendorLogin = () => {
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
+    const emailErr = validateEmail(regEmail, { required: true });
+    const phoneErr = validatePhone(regPhone, { required: true, label: 'Pickup Contact Phone' });
+    if (emailErr || phoneErr) {
+      setLoginAlert({
+        type: 'error',
+        message: emailErr || phoneErr
+      });
+      return;
+    }
     if (String(regPassword).length < 6) {
       setLoginAlert({
         type: 'error',
@@ -74,10 +93,10 @@ export const VendorLogin = () => {
     setIsSubmitting(true);
     try {
       const res = await vendorRegister({
-        name: regName,
-        email: regEmail,
+        name: regName.trim(),
+        email: regEmail.trim(),
         password: regPassword,
-        phone: regPhone,
+        phone: regPhone.trim(),
         address: regAddress,
         bankName: regBankName,
         accountNumber: regAccountNo,
@@ -351,10 +370,13 @@ export const VendorLogin = () => {
                   Phone (Pickup Contact) *
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={15}
                   required
                   value={regPhone}
-                  onChange={e => setRegPhone(e.target.value)}
+                  onChange={e => setRegPhone(sanitizePhoneInput(e.target.value))}
                   placeholder="0771234567"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500 bg-slate-50/50"
                 />

@@ -4,6 +4,12 @@ import { useStore } from '../context/StoreContext';
 import { SRI_LANKA_DISTRICTS } from '../utils/sriLankaDistricts';
 import { FARDAR_CITIES_BY_DISTRICT } from '../utils/fardarCities';
 import {
+  sanitizeNameInput,
+  sanitizePhoneInput,
+  validateName,
+  validatePhone
+} from '../utils/formValidation';
+import {
   User,
   Package,
   MapPin,
@@ -43,6 +49,7 @@ export const CustomerProfilePage = () => {
   const [activeTab, setActiveTab] = useState(tabParam === 'orders' ? 'orders' : 'profile');
   const [isSaving, setIsSaving] = useState(false);
   const [copiedWaybill, setCopiedWaybill] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Form State initialized from currentCustomer
   const [formData, setFormData] = useState({
@@ -66,10 +73,10 @@ export const CustomerProfilePage = () => {
       refreshMyOrders();
     }
     setFormData({
-      name: currentCustomer.name || '',
+      name: sanitizeNameInput(currentCustomer.name || ''),
       email: currentCustomer.email || '',
-      phone1: currentCustomer.phone1 || '',
-      phone2: currentCustomer.phone2 || '',
+      phone1: sanitizePhoneInput(currentCustomer.phone1 || ''),
+      phone2: sanitizePhoneInput(currentCustomer.phone2 || ''),
       address: currentCustomer.address || '',
       district: currentCustomer.district || 'Colombo',
       city: currentCustomer.city || currentCustomer.district || 'Colombo',
@@ -110,12 +117,13 @@ export const CustomerProfilePage = () => {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      showToast('Please enter your full name', 'error');
-      return;
-    }
-    if (!formData.phone1.trim()) {
-      showToast('Please enter at least one telephone number', 'error');
+    const nameErr = validateName(formData.name, 'Full Name');
+    const phone1Err = validatePhone(formData.phone1, { required: true, label: 'Telephone No 1' });
+    const phone2Err = validatePhone(formData.phone2, { required: false, label: 'Telephone No 2' });
+
+    if (nameErr || phone1Err || phone2Err) {
+      setFieldErrors({ name: nameErr, phone1: phone1Err, phone2: phone2Err });
+      showToast(nameErr || phone1Err || phone2Err, 'error');
       return;
     }
 
@@ -291,11 +299,22 @@ export const CustomerProfilePage = () => {
                       type="text"
                       required
                       value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, name: sanitizeNameInput(e.target.value) });
+                        if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+                      }}
+                      onBlur={() => setFieldErrors(prev => ({ ...prev, name: validateName(formData.name, 'Full Name') }))}
                       placeholder="e.g. Kasun Perera"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                      className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                        fieldErrors.name
+                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                          : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                      }`}
                     />
                   </div>
+                  {fieldErrors.name && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.name}</p>
+                  )}
                 </div>
 
                 <div>
@@ -327,13 +346,27 @@ export const CustomerProfilePage = () => {
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={15}
                       required
                       value={formData.phone1}
-                      onChange={(e) => setFormData({ ...formData, phone1: e.target.value })}
-                      placeholder="077 123 4567"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                      onChange={(e) => {
+                        setFormData({ ...formData, phone1: sanitizePhoneInput(e.target.value) });
+                        if (fieldErrors.phone1) setFieldErrors(prev => ({ ...prev, phone1: '' }));
+                      }}
+                      onBlur={() => setFieldErrors(prev => ({ ...prev, phone1: validatePhone(formData.phone1, { required: true, label: 'Telephone No 1' }) }))}
+                      placeholder="0771234567"
+                      className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                        fieldErrors.phone1
+                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                          : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                      }`}
                     />
                   </div>
+                  {fieldErrors.phone1 && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.phone1}</p>
+                  )}
                 </div>
 
                 <div>
@@ -344,12 +377,26 @@ export const CustomerProfilePage = () => {
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={15}
                       value={formData.phone2}
-                      onChange={(e) => setFormData({ ...formData, phone2: e.target.value })}
-                      placeholder="071 987 6543 (optional)"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                      onChange={(e) => {
+                        setFormData({ ...formData, phone2: sanitizePhoneInput(e.target.value) });
+                        if (fieldErrors.phone2) setFieldErrors(prev => ({ ...prev, phone2: '' }));
+                      }}
+                      onBlur={() => setFieldErrors(prev => ({ ...prev, phone2: validatePhone(formData.phone2, { required: false, label: 'Telephone No 2' }) }))}
+                      placeholder="0719876543 (optional)"
+                      className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                        fieldErrors.phone2
+                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                          : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                      }`}
                     />
                   </div>
+                  {fieldErrors.phone2 && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.phone2}</p>
+                  )}
                 </div>
               </div>
 

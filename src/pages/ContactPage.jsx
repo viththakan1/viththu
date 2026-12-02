@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import {
+  sanitizeNameInput,
+  sanitizePhoneInput,
+  validateName,
+  validateEmail,
+  validatePhone
+} from '../utils/formValidation';
+import {
   MapPin,
   Phone,
   Mail,
@@ -12,7 +19,7 @@ import {
 } from 'lucide-react';
 
 export const ContactPage = () => {
-  const { settings, addMessage } = useStore();
+  const { settings, addMessage, showToast } = useStore();
 
   const [formData, setFormData] = useState({
     name: '',
@@ -22,18 +29,28 @@ export const ContactPage = () => {
     message: ''
   });
 
+  const [fieldErrors, setFieldErrors] = useState({});
   const [faqOpen, setFaqOpen] = useState(0);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.message) return;
+    const nameErr = validateName(formData.name, 'Your Name');
+    const phoneErr = validatePhone(formData.phone, { required: false, label: 'Phone number' });
+    const emailErr = validateEmail(formData.email, { required: false, label: 'Email address' });
+
+    if (nameErr || phoneErr || emailErr) {
+      setFieldErrors({ name: nameErr, phone: phoneErr, email: emailErr });
+      showToast?.(nameErr || phoneErr || emailErr, 'error');
+      return;
+    }
+    if (!formData.message.trim()) return;
 
     addMessage({
-      name: formData.name,
-      email: formData.email,
-      phone: formData.phone,
-      subject: formData.subject || 'General Inquiry',
-      message: formData.message,
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      subject: formData.subject.trim() || 'General Inquiry',
+      message: formData.message.trim(),
       type: 'contact'
     });
 
@@ -44,6 +61,7 @@ export const ContactPage = () => {
       subject: '',
       message: ''
     });
+    setFieldErrors({});
   };
 
   const faqs = [
@@ -165,21 +183,42 @@ export const ContactPage = () => {
                     type="text"
                     required
                     value={formData.name}
-                    onChange={e => setFormData({ ...formData, name: e.target.value })}
+                    onChange={e => {
+                      setFormData({ ...formData, name: sanitizeNameInput(e.target.value) });
+                      if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+                    }}
+                    onBlur={() => setFieldErrors(prev => ({ ...prev, name: validateName(formData.name, 'Your Name') }))}
                     placeholder="e.g. Kasun Fernando"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none ${
+                      fieldErrors.name ? 'border-rose-400 focus:border-rose-500' : 'border-slate-200 focus:border-cyan-500'
+                    }`}
                   />
+                  {fieldErrors.name && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.name}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Phone Number (Numbers only)</label>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={15}
                     value={formData.phone}
-                    onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="e.g. +94 77 000 0000"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+                    onChange={e => {
+                      setFormData({ ...formData, phone: sanitizePhoneInput(e.target.value) });
+                      if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
+                    }}
+                    onBlur={() => setFieldErrors(prev => ({ ...prev, phone: validatePhone(formData.phone, { required: false, label: 'Phone number' }) }))}
+                    placeholder="e.g. 0770000000"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none ${
+                      fieldErrors.phone ? 'border-rose-400 focus:border-rose-500' : 'border-slate-200 focus:border-cyan-500'
+                    }`}
                   />
+                  {fieldErrors.phone && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.phone}</p>
+                  )}
                 </div>
               </div>
 
@@ -189,10 +228,19 @@ export const ContactPage = () => {
                   <input
                     type="email"
                     value={formData.email}
-                    onChange={e => setFormData({ ...formData, email: e.target.value })}
+                    onChange={e => {
+                      setFormData({ ...formData, email: e.target.value });
+                      if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
+                    }}
+                    onBlur={() => setFieldErrors(prev => ({ ...prev, email: validateEmail(formData.email, { required: false }) }))}
                     placeholder="e.g. kasun@gmail.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none ${
+                      fieldErrors.email ? 'border-rose-400 focus:border-rose-500' : 'border-slate-200 focus:border-cyan-500'
+                    }`}
                   />
+                  {fieldErrors.email && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.email}</p>
+                  )}
                 </div>
 
                 <div>

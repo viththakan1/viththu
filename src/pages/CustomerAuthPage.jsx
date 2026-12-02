@@ -3,6 +3,13 @@ import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-do
 import { useStore } from '../context/StoreContext';
 import { SRI_LANKA_DISTRICTS } from '../utils/sriLankaDistricts';
 import {
+  sanitizeNameInput,
+  sanitizePhoneInput,
+  validateName,
+  validateEmail,
+  validatePhone
+} from '../utils/formValidation';
+import {
   User,
   Mail,
   Lock,
@@ -31,10 +38,12 @@ export const CustomerAuthPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     setMode(location.pathname === '/register' || searchParams.get('mode') === 'register' ? 'register' : 'login');
     setAuthError('');
+    setFieldErrors({});
   }, [location.pathname, searchParams]);
 
   // Login Form
@@ -63,8 +72,15 @@ export const CustomerAuthPage = () => {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
-    if (!loginEmail.trim() || !loginPassword) {
-      const msg = 'Please enter both email and password';
+    const emailErr = validateEmail(loginEmail, { required: true, label: 'Email address' });
+    if (emailErr) {
+      setFieldErrors({ loginEmail: emailErr });
+      setAuthError(emailErr);
+      showToast(emailErr, 'error');
+      return;
+    }
+    if (!loginPassword) {
+      const msg = 'Please enter your password';
       setAuthError(msg);
       showToast(msg, 'error');
       return;
@@ -72,7 +88,7 @@ export const CustomerAuthPage = () => {
 
     setIsSubmitting(true);
     try {
-      const result = await customerLogin(loginEmail, loginPassword);
+      const result = await customerLogin(loginEmail.trim(), loginPassword);
       if (result.success) {
         navigate(redirectPath, { replace: true });
       } else {
@@ -86,18 +102,20 @@ export const CustomerAuthPage = () => {
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
-    if (!registerData.name.trim() || !registerData.email.trim() || !registerData.password) {
-      const msg = 'Please fill in your name, email, and password';
-      setAuthError(msg);
-      showToast(msg, 'error');
+
+    const nameErr = validateName(registerData.name, 'Full Name');
+    const emailErr = validateEmail(registerData.email, { required: true, label: 'Email address' });
+    const phone1Err = validatePhone(registerData.phone1, { required: true, label: 'Telephone No 1' });
+    const phone2Err = validatePhone(registerData.phone2, { required: false, label: 'Telephone No 2' });
+
+    if (nameErr || emailErr || phone1Err || phone2Err) {
+      const firstErr = nameErr || emailErr || phone1Err || phone2Err;
+      setFieldErrors({ name: nameErr, email: emailErr, phone1: phone1Err, phone2: phone2Err });
+      setAuthError(firstErr);
+      showToast(firstErr, 'error');
       return;
     }
-    if (!registerData.phone1.trim()) {
-      const msg = 'Please enter at least one telephone number';
-      setAuthError(msg);
-      showToast(msg, 'error');
-      return;
-    }
+
     if (registerData.password.length < 6) {
       const msg = 'Password must be at least 6 characters long';
       setAuthError(msg);
@@ -107,7 +125,13 @@ export const CustomerAuthPage = () => {
 
     setIsSubmitting(true);
     try {
-      const result = await customerRegister(registerData);
+      const result = await customerRegister({
+        ...registerData,
+        name: registerData.name.trim(),
+        email: registerData.email.trim(),
+        phone1: registerData.phone1.trim(),
+        phone2: registerData.phone2.trim()
+      });
       if (result.success) {
         navigate(redirectPath, { replace: true });
       } else {
@@ -187,11 +211,22 @@ export const CustomerAuthPage = () => {
                       type="email"
                       required
                       value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
+                      onChange={(e) => {
+                        setLoginEmail(e.target.value);
+                        if (fieldErrors.loginEmail) setFieldErrors(prev => ({ ...prev, loginEmail: '' }));
+                      }}
+                      onBlur={() => setFieldErrors(prev => ({ ...prev, loginEmail: validateEmail(loginEmail, { required: true }) }))}
                       placeholder="e.g. yourname@gmail.com"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                      className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                        fieldErrors.loginEmail
+                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                          : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                      }`}
                     />
                   </div>
+                  {fieldErrors.loginEmail && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.loginEmail}</p>
+                  )}
                 </div>
 
                 <div>
@@ -260,11 +295,22 @@ export const CustomerAuthPage = () => {
                       type="text"
                       required
                       value={registerData.name}
-                      onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
+                      onChange={(e) => {
+                        setRegisterData({ ...registerData, name: sanitizeNameInput(e.target.value) });
+                        if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+                      }}
+                      onBlur={() => setFieldErrors(prev => ({ ...prev, name: validateName(registerData.name, 'Full Name') }))}
                       placeholder="e.g. Kasun Perera"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                      className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                        fieldErrors.name
+                          ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                          : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                      }`}
                     />
                   </div>
+                  {fieldErrors.name && (
+                    <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.name}</p>
+                  )}
                 </div>
 
                 {/* Email and Password */}
@@ -279,11 +325,22 @@ export const CustomerAuthPage = () => {
                         type="email"
                         required
                         value={registerData.email}
-                        onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
+                        onChange={(e) => {
+                          setRegisterData({ ...registerData, email: e.target.value });
+                          if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
+                        }}
+                        onBlur={() => setFieldErrors(prev => ({ ...prev, email: validateEmail(registerData.email, { required: true }) }))}
                         placeholder="kasun@gmail.com"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                          fieldErrors.email
+                            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                            : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                        }`}
                       />
                     </div>
+                    {fieldErrors.email && (
+                      <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.email}</p>
+                    )}
                   </div>
 
                   <div>
@@ -322,13 +379,27 @@ export const CustomerAuthPage = () => {
                       <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="tel"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={15}
                         required
                         value={registerData.phone1}
-                        onChange={(e) => setRegisterData({ ...registerData, phone1: e.target.value })}
-                        placeholder="077 123 4567"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                        onChange={(e) => {
+                          setRegisterData({ ...registerData, phone1: sanitizePhoneInput(e.target.value) });
+                          if (fieldErrors.phone1) setFieldErrors(prev => ({ ...prev, phone1: '' }));
+                        }}
+                        onBlur={() => setFieldErrors(prev => ({ ...prev, phone1: validatePhone(registerData.phone1, { required: true, label: 'Telephone No 1' }) }))}
+                        placeholder="0771234567"
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                          fieldErrors.phone1
+                            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                            : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                        }`}
                       />
                     </div>
+                    {fieldErrors.phone1 && (
+                      <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.phone1}</p>
+                    )}
                   </div>
 
                   <div>
@@ -339,12 +410,26 @@ export const CustomerAuthPage = () => {
                       <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="tel"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={15}
                         value={registerData.phone2}
-                        onChange={(e) => setRegisterData({ ...registerData, phone2: e.target.value })}
-                        placeholder="071 987 6543 (optional)"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all bg-slate-50/50 focus:bg-white"
+                        onChange={(e) => {
+                          setRegisterData({ ...registerData, phone2: sanitizePhoneInput(e.target.value) });
+                          if (fieldErrors.phone2) setFieldErrors(prev => ({ ...prev, phone2: '' }));
+                        }}
+                        onBlur={() => setFieldErrors(prev => ({ ...prev, phone2: validatePhone(registerData.phone2, { required: false, label: 'Telephone No 2' }) }))}
+                        placeholder="0719876543 (optional)"
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all bg-slate-50/50 focus:bg-white ${
+                          fieldErrors.phone2
+                            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                            : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-500/20'
+                        }`}
                       />
                     </div>
+                    {fieldErrors.phone2 && (
+                      <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.phone2}</p>
+                    )}
                   </div>
                 </div>
 
