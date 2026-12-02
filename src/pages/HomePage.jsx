@@ -150,7 +150,22 @@ export const HomePage = () => {
 
       {/* Categories Showcase Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+        {/* Mobile Header (compact single-row matching reference) */}
+        <div className="flex md:hidden items-center justify-between mb-3.5">
+          <h2 className="font-heading text-lg font-bold text-slate-900 tracking-tight">
+            Featured Categories
+          </h2>
+          <Link
+            to="/shop"
+            className="inline-flex items-center gap-1 text-xs font-bold text-cyan-700 hover:text-cyan-800 underline underline-offset-2 shrink-0"
+          >
+            <span>See all</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        {/* Tablet & Desktop Header */}
+        <div className="hidden md:flex md:items-end justify-between mb-8 gap-4">
           <div>
             <span className="text-xs uppercase font-bold tracking-widest text-cyan-700">
               Explore Our Range
@@ -171,7 +186,43 @@ export const HomePage = () => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-6">
+        {/* Mobile View: 4-column compact white cards with centered image & title */}
+        <div className="grid grid-cols-4 gap-2 md:hidden">
+          {loading && categories.length === 0 ? (
+            Array.from({ length: 8 }).map((_, i) => (
+              <div
+                key={i}
+                className="bg-white rounded-xl border border-slate-200/80 px-1.5 pt-2.5 pb-2 flex flex-col items-center animate-pulse"
+              >
+                <div className="w-11 h-11 rounded-lg bg-slate-100 mb-2" />
+                <div className="w-12 h-2.5 rounded bg-slate-200" />
+              </div>
+            ))
+          ) : (
+            categories.map((cat) => (
+              <Link
+                key={cat.id}
+                to={getCategoryPath(cat.name)}
+                className="group bg-white rounded-xl border border-slate-200/90 hover:border-cyan-300 shadow-2xs transition-all duration-200 flex flex-col items-center px-1.5 pt-2.5 pb-2 text-center"
+              >
+                <div className="w-full h-12 flex items-center justify-center overflow-hidden mb-1.5">
+                  <img
+                    src={proxyImageUrl(cat.image)}
+                    alt={cat.name}
+                    loading="lazy"
+                    className="max-w-full max-h-full object-contain rounded-md group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <h3 className="text-[11px] font-bold text-slate-900 group-hover:text-cyan-700 transition-colors leading-[1.2] line-clamp-2">
+                  {cat.name}
+                </h3>
+              </Link>
+            ))
+          )}
+        </div>
+
+        {/* Tablet & Desktop View */}
+        <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-6 gap-6">
           {loading && categories.length === 0 ? (
             Array.from({ length: 6 }).map((_, i) => <CategoryCardSkeleton key={i} />)
           ) : (
