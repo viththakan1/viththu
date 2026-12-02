@@ -1,14 +1,24 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import { connectDB } from '../config/db.js';
 import { Order } from '../models/Order.js';
+import { Setting } from '../models/Setting.js';
+import { Dropshipper } from '../models/Dropshipper.js';
 import { authenticate, requireRole, optionalAuth } from '../utils/auth.js';
 import { checkoutLimiter } from '../utils/rateLimiter.js';
 
 const router = express.Router();
 
+const ensureDbConnected = async () => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
+};
+
 // GET all orders (Admin only)
 router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
+    await ensureDbConnected();
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const orders = await Order.find().sort({ createdAt: -1, _id: -1 });
     res.json(orders);
@@ -20,6 +30,7 @@ router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, re
 // GET my customer orders (Logged-in customer)
 router.get('/my-orders', authenticate, async (req, res) => {
   try {
+    await ensureDbConnected();
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const userEmail = req.user.email;
     const userId = req.user.id;
@@ -41,6 +52,7 @@ router.get('/my-orders', authenticate, async (req, res) => {
 // GET my dropship orders (Logged-in dropshipper)
 router.get('/my-dropship-orders', authenticate, requireRole('dropshipper'), async (req, res) => {
   try {
+    await ensureDbConnected();
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const dropshipperId = req.user.id;
     const dropshipperEmail = req.user.email;
@@ -62,6 +74,7 @@ router.get('/my-dropship-orders', authenticate, requireRole('dropshipper'), asyn
 // GET single order (Self, Dropshipper, or Admin)
 router.get('/:id', optionalAuth, async (req, res) => {
   try {
+    await ensureDbConnected();
     const order = await Order.findOne({ id: req.params.id });
     if (!order) return res.status(404).json({ error: 'Order not found' });
 
@@ -82,20 +95,81 @@ router.get('/:id', optionalAuth, async (req, res) => {
   }
 });
 
-// CREATE / UPSERT order (Public customer checkout with rate limiting)
-router.post('/', checkoutLimiter, async (req, res) => {
+// CREATE / UPSERT order (Public customer checkout or authenticated dropshipper with rate limiting)
+router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
   try {
+    await ensureDbConnected();
     const data = { ...req.body };
-    if (!data.id) data.id = `ORD-${Date.now().toString().slice(-6)}`;
+    if (!data.id) data.id = `${data.isDropship ? 'DROP' : 'ORD'}-${Date.now().toString().slice(-6)}`;
     if (!data.date) data.date = new Date().toISOString().split('T')[0];
     delete data._id;
 
-    // Validate essential checkout fields
-    if (!data.customer && !data.recipient_name && !data.name) {
+    // Normalize customer & phone fields cleanly across checkout and courier payloads
+    const customerName = String(data.customer || data.customerName || data.recipient_name || data.name || '').trim();
+    const customerPhone = String(data.phone || data.customerPhone || data.recipient_contact_1 || data.contact || '').trim();
+
+    if (!customerName) {
       return res.status(400).json({ error: 'Customer name is required' });
     }
-    if (!data.phone && !data.recipient_contact_1 && !data.contact) {
+    if (!customerPhone) {
       return res.status(400).json({ error: 'Customer contact number is required' });
+    }
+
+    data.customer = customerName;
+    data.phone = customerPhone;
+    data.total = Number(data.total ?? data.sellingTotal ?? 0);
+    if (!Number.isFinite(data.total) || data.total < 0) {
+      return res.status(400).json({ error: 'Valid order total is required' });
+    }
+    if (data.subtotal !== undefined) data.subtotal = Number(data.subtotal) || 0;
+    if (data.shipping !== undefined) data.shipping = Number(data.shipping) || 0;
+    if (data.discount !== undefined) data.discount = Number(data.discount) || 0;
+
+    // Attach verified customer/dropshipper identity if authenticated
+    const userRole = String(req.user?.role || '').toLowerCase();
+    const isAdminUser = userRole === 'admin' || userRole === 'superadmin';
+    if (req.user && userRole === 'customer') {
+      data.customerId = data.customerId || req.user.id;
+      data.customerEmail = data.customerEmail || data.email || req.user.email;
+    }
+    if (req.user && userRole === 'dropshipper' && data.isDropship) {
+      data.dropshipperId = req.user.id;
+      data.dropshipperEmail = req.user.email;
+    }
+
+    // Atomically assign sequential waybill number on server (unless admin explicitly supplied one)
+    const explicitWaybill = data.waybillNumber ? String(data.waybillNumber).trim() : '';
+    if (!isAdminUser || !explicitWaybill) {
+      let settingDoc = await Setting.findOne({ key: 'main_settings' }).lean();
+      if (!settingDoc) {
+        settingDoc = await Setting.create({ key: 'main_settings' });
+      }
+      const wbConfig = settingDoc.waybillSettings || {};
+      let assignedWaybill = String(wbConfig.currentNumber || 18666233);
+
+      if (wbConfig.autoIncrement !== false) {
+        const hasNum = typeof wbConfig.currentNumber === 'number' && !Number.isNaN(wbConfig.currentNumber);
+        if (!hasNum) {
+          await Setting.updateOne(
+            { key: 'main_settings' },
+            { $set: { 'waybillSettings.currentNumber': 18666234 } },
+            { upsert: true }
+          );
+          assignedWaybill = '18666233';
+        } else {
+          const prevDoc = await Setting.findOneAndUpdate(
+            { key: 'main_settings' },
+            { $inc: { 'waybillSettings.currentNumber': 1 } },
+            { new: false }
+          ).lean();
+          assignedWaybill = String(prevDoc?.waybillSettings?.currentNumber || 18666233);
+        }
+      }
+      data.waybillNumber = assignedWaybill;
+      data.trackingNumber = assignedWaybill;
+    } else {
+      data.waybillNumber = explicitWaybill;
+      data.trackingNumber = String(data.trackingNumber || explicitWaybill).trim();
     }
 
     const order = await Order.findOneAndUpdate(
@@ -103,7 +177,17 @@ router.post('/', checkoutLimiter, async (req, res) => {
       { $set: data },
       { upsert: true, new: true, runValidators: true }
     );
-    console.log(`✅ Order "${order.id}" for customer "${order.customer}" saved to MongoDB Atlas!`);
+
+    // If authenticated dropshipper placed a dropship order, update their wallet & order count safely on server
+    if (req.user && userRole === 'dropshipper' && data.isDropship) {
+      const profit = Math.max(0, Number(data.dropshipperProfit) || 0);
+      await Dropshipper.findOneAndUpdate(
+        { id: req.user.id },
+        { $inc: { walletBalance: profit, totalOrders: 1 } }
+      ).catch(() => {});
+    }
+
+    console.log(`✅ Order "${order.id}" (Waybill #${order.waybillNumber}) for "${order.customer}" saved to MongoDB Atlas!`);
     res.status(201).json(order);
   } catch (err) {
     console.error('❌ Error saving order:', err.message);
@@ -114,6 +198,7 @@ router.post('/', checkoutLimiter, async (req, res) => {
 // UPDATE order status (Admin only)
 router.put('/:id/status', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
+    await ensureDbConnected();
     const { status } = req.body;
     const query = mongoose.Types.ObjectId.isValid(req.params.id)
       ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
@@ -135,6 +220,7 @@ router.put('/:id/status', authenticate, requireRole('admin', 'superadmin'), asyn
 // UPDATE order (Admin only)
 router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
+    await ensureDbConnected();
     const data = { ...req.body };
     delete data._id;
     const query = mongoose.Types.ObjectId.isValid(req.params.id)
@@ -157,6 +243,7 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req,
 // DELETE order (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
+    await ensureDbConnected();
     const query = mongoose.Types.ObjectId.isValid(req.params.id)
       ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
       : { id: req.params.id };

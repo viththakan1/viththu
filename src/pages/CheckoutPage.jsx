@@ -131,7 +131,7 @@ export const CheckoutPage = () => {
         })),
         total: grandTotal,
         subtotal: cartSubtotal,
-        shipping: shippingCost,
+        shipping: shippingAmount,
         paymentMethod: formData.paymentMethod,
         notes: formData.notes
       });
@@ -140,7 +140,7 @@ export const CheckoutPage = () => {
       window.scrollTo(0, 0);
     } catch (err) {
       console.error('Order creation error:', err);
-      showToast('Failed to place order. Please try again.', 'error');
+      showToast(err?.message || 'Failed to place order. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
     }

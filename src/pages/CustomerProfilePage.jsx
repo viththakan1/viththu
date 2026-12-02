@@ -34,6 +34,7 @@ export const CustomerProfilePage = () => {
     customerLogout,
     updateCustomerProfile,
     orders = [],
+    refreshMyOrders,
     formatPrice,
     showToast
   } = useStore();
@@ -60,6 +61,9 @@ export const CustomerProfilePage = () => {
     if (!currentCustomer) {
       navigate('/login', { replace: true });
       return;
+    }
+    if (typeof refreshMyOrders === 'function') {
+      refreshMyOrders();
     }
     setFormData({
       name: currentCustomer.name || '',

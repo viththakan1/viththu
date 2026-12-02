@@ -1,13 +1,32 @@
 const API_BASE = '/api';
 
-const getAuthToken = () => {
+const getAuthToken = (endpoint = '') => {
   try {
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+
+    // Route-aware token selection so Admin, Vendor, Dropshipper, and Customer tokens never collide
+    if (endpoint.startsWith('/orders/my-dropship-orders')) {
+      return localStorage.getItem('dropshipper_token') || localStorage.getItem('auth_token') || '';
+    }
+    if (endpoint.startsWith('/orders/my-orders')) {
+      return localStorage.getItem('customer_token') || localStorage.getItem('auth_token') || '';
+    }
+    if (endpoint.startsWith('/admin') || pathname.startsWith('/admin')) {
+      return localStorage.getItem('admin_token') || localStorage.getItem('auth_token') || '';
+    }
+    if (pathname.startsWith('/vendor')) {
+      return localStorage.getItem('vendor_token') || localStorage.getItem('auth_token') || '';
+    }
+    if (pathname.startsWith('/dropshipper')) {
+      return localStorage.getItem('dropshipper_token') || localStorage.getItem('auth_token') || '';
+    }
+
     return (
-      localStorage.getItem('admin_token') ||
-      localStorage.getItem('auth_token') ||
       localStorage.getItem('customer_token') ||
-      localStorage.getItem('dropshipper_token') ||
+      localStorage.getItem('admin_token') ||
       localStorage.getItem('vendor_token') ||
+      localStorage.getItem('dropshipper_token') ||
+      localStorage.getItem('auth_token') ||
       ''
     );
   } catch {
@@ -16,7 +35,7 @@ const getAuthToken = () => {
 };
 
 const request = async (endpoint, options = {}) => {
-  const token = getAuthToken();
+  const token = getAuthToken(endpoint);
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

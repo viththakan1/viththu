@@ -1,14 +1,22 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import { connectDB } from '../config/db.js';
 import { Dropshipper } from '../models/Dropshipper.js';
 import { generateToken, comparePassword, hashPassword, authenticate, requireRole } from '../utils/auth.js';
 import { authLimiter } from '../utils/rateLimiter.js';
 
 const router = express.Router();
 
+const ensureDbConnected = async () => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
+};
+
 // GET all dropshippers (Admin only)
 router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
+    await ensureDbConnected();
     const dropshippers = await Dropshipper.find().select('-password');
     res.json(dropshippers);
   } catch (err) {
@@ -19,6 +27,7 @@ router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, re
 // Dropshipper Login (Rate limited)
 router.post('/login', authLimiter, async (req, res) => {
   try {
+    await ensureDbConnected();
     const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
@@ -70,6 +79,7 @@ router.post('/login', authLimiter, async (req, res) => {
 // Register Dropshipper (Rate limited)
 router.post('/', authLimiter, async (req, res) => {
   try {
+    await ensureDbConnected();
     const data = { ...req.body };
     if (!data.name || !data.email || !data.password) {
       return res.status(400).json({ error: 'Name, email, and password are required' });
@@ -99,6 +109,7 @@ router.post('/', authLimiter, async (req, res) => {
 // Update Dropshipper (Self or Admin)
 router.put('/:id', authenticate, async (req, res) => {
   try {
+    await ensureDbConnected();
     const isOwner = req.user.id === req.params.id;
     const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
 

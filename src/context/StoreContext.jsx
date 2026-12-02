@@ -556,7 +556,7 @@ export const StoreProvider = ({ children }) => {
       }));
     }
 
-    const newOrder = {
+    const newOrderPayload = {
       id: `ORD-${Date.now().toString().slice(-6)}`,
       waybillNumber: assignedWaybill,
       trackingNumber: assignedWaybill,
@@ -569,21 +569,24 @@ export const StoreProvider = ({ children }) => {
       ...orderData
     };
 
-    setOrders(prev => [newOrder, ...prev]);
-    clearCart();
-
     try {
-      const saved = await api.createOrder(newOrder);
-      if (saved && (saved.id || saved._id)) {
-        setOrders(prev => prev.map(o => o.id === newOrder.id ? { ...newOrder, ...saved } : o));
+      const saved = await api.createOrder(newOrderPayload);
+      const finalOrder = (saved && (saved.id || saved._id)) ? { ...newOrderPayload, ...saved } : newOrderPayload;
+      setOrders(prev => [finalOrder, ...prev.filter(o => o.id !== finalOrder.id)]);
+      if (finalOrder.waybillNumber && /^\d+$/.test(String(finalOrder.waybillNumber))) {
+        setWaybillSettings(prev => ({
+          ...prev,
+          currentNumber: Number(finalOrder.waybillNumber) + 1
+        }));
       }
-      showToast(`Order #${newOrder.id} confirmed and saved!`, 'success');
+      clearCart();
+      showToast(`Order #${finalOrder.id} confirmed and saved to MongoDB Atlas!`, 'success');
+      return finalOrder;
     } catch (err) {
-      console.warn('Atlas order sync:', err.message);
-      showToast(`Order #${newOrder.id} confirmed!`, 'success');
+      console.error('Atlas order creation error:', err.message);
+      showToast(`Failed to place order: ${err.message || 'Server error'}`, 'error');
+      throw err;
     }
-
-    return newOrder;
   };
 
   // Waybill barcode sticker sequence controls
@@ -709,6 +712,32 @@ export const StoreProvider = ({ children }) => {
       }
     } catch (err) {
       console.warn('Failed to refresh orders:', err);
+    }
+    return null;
+  }, []);
+
+  const refreshMyOrders = useCallback(async () => {
+    try {
+      const data = await api.getMyOrders();
+      if (Array.isArray(data)) {
+        setOrders(data);
+        return data;
+      }
+    } catch (err) {
+      console.warn('Failed to refresh customer orders:', err);
+    }
+    return null;
+  }, []);
+
+  const refreshMyDropshipOrders = useCallback(async () => {
+    try {
+      const data = await api.getMyDropshipOrders();
+      if (Array.isArray(data)) {
+        setOrders(data);
+        return data;
+      }
+    } catch (err) {
+      console.warn('Failed to refresh dropship orders:', err);
     }
     return null;
   }, []);
@@ -904,6 +933,10 @@ export const StoreProvider = ({ children }) => {
           localStorage.setItem('auth_token', res.token);
         }
         setCurrentDropshipper(res.dropshipper);
+        const myOrders = await api.getMyDropshipOrders().catch(() => null);
+        if (Array.isArray(myOrders)) {
+          setOrders(myOrders);
+        }
         showToast(`Welcome back, ${res.dropshipper.name}!`, 'success');
         return { success: true, dropshipper: res.dropshipper };
       }
@@ -1023,6 +1056,10 @@ export const StoreProvider = ({ children }) => {
           localStorage.setItem('auth_token', res.token);
         }
         setCurrentCustomer(res.customer);
+        const myOrders = await api.getMyOrders().catch(() => null);
+        if (Array.isArray(myOrders)) {
+          setOrders(myOrders);
+        }
         showToast(`Welcome back, ${res.customer.name}!`, 'success');
         return { success: true, customer: res.customer };
       }
@@ -1153,21 +1190,12 @@ export const StoreProvider = ({ children }) => {
     } catch {}
   };
 
-  // Create Dropship Order (Direct customer fulfillment with sequential Waybill)
-  const createDropshipOrder = (dropshipData) => {
+  // Create Dropship Order (Direct customer fulfillment with server-assigned sequential Waybill)
+  const createDropshipOrder = async (dropshipData) => {
     const assignedWaybill = String(waybillSettings.currentNumber || 18666233);
-
-    if (waybillSettings.autoIncrement !== false) {
-      const nextNum = (Number(waybillSettings.currentNumber) || 18666233) + 1;
-      setWaybillSettings(prev => ({
-        ...prev,
-        currentNumber: nextNum
-      }));
-    }
-
     const profit = Math.max(0, (Number(dropshipData.sellingTotal) || 0) - (Number(dropshipData.wholesaleTotal) || 0));
 
-    const newOrder = {
+    const newOrderPayload = {
       id: `DROP-${Date.now().toString().slice(-6)}`,
       waybillNumber: assignedWaybill,
       trackingNumber: assignedWaybill,
@@ -1186,32 +1214,44 @@ export const StoreProvider = ({ children }) => {
       products: dropshipData.products || [],
       isDropship: true,
       dropshipperId: currentDropshipper?.id || 'drop-1',
+      dropshipperEmail: currentDropshipper?.email || '',
       dropshipperName: currentDropshipper?.storeName || 'Reseller Partner',
       dropshipSenderPhone: currentDropshipper?.phone || '',
       wholesaleCost: dropshipData.wholesaleTotal,
       dropshipperProfit: profit
     };
 
-    setOrders(prev => [newOrder, ...prev]);
-    api.createOrder(newOrder).catch(err => console.warn('Atlas dropship order sync:', err.message));
+    try {
+      const saved = await api.createOrder(newOrderPayload);
+      const finalOrder = (saved && (saved.id || saved._id)) ? { ...newOrderPayload, ...saved } : newOrderPayload;
+      setOrders(prev => [finalOrder, ...prev.filter(o => o.id !== finalOrder.id)]);
 
-    // Credit profit to dropshipper wallet
-    if (currentDropshipper) {
-      const updatedBalance = (currentDropshipper.walletBalance || 0) + profit;
-      const updatedOrders = (currentDropshipper.totalOrders || 0) + 1;
-      updateDropshipper(currentDropshipper.id, {
-        walletBalance: updatedBalance,
-        totalOrders: updatedOrders
-      });
+      if (finalOrder.waybillNumber && /^\d+$/.test(String(finalOrder.waybillNumber))) {
+        setWaybillSettings(prev => ({
+          ...prev,
+          currentNumber: Number(finalOrder.waybillNumber) + 1
+        }));
+      }
+
+      // Update local dropshipper wallet/orders state (server already persisted the increment)
+      if (currentDropshipper) {
+        const updatedBalance = (currentDropshipper.walletBalance || 0) + profit;
+        const updatedOrders = (currentDropshipper.totalOrders || 0) + 1;
+        setDropshippers(prev => prev.map(d => d.id === currentDropshipper.id ? { ...d, walletBalance: updatedBalance, totalOrders: updatedOrders } : d));
+        setCurrentDropshipper(prev => prev ? ({ ...prev, walletBalance: updatedBalance, totalOrders: updatedOrders }) : prev);
+      }
+
+      if (dropshipData.clearCart !== false) {
+        clearDropshipCart();
+      }
+
+      showToast(`Dropship order placed! Waybill #${finalOrder.waybillNumber} saved to MongoDB Atlas!`);
+      return finalOrder;
+    } catch (err) {
+      console.error('Atlas dropship order error:', err.message);
+      showToast(`Failed to place dropship order: ${err.message || 'Server error'}`, 'error');
+      throw err;
     }
-
-    // Auto clear cart if requested
-    if (dropshipData.clearCart !== false) {
-      clearDropshipCart();
-    }
-
-    showToast(`Dropship order placed! Waybill #${assignedWaybill} generated & LKR ${profit.toLocaleString()} added to your wallet!`);
-    return newOrder;
   };
 
   // Product management for Admin
@@ -1762,6 +1802,8 @@ export const StoreProvider = ({ children }) => {
         isInWishlist,
         createOrder,
         refreshOrders,
+        refreshMyOrders,
+        refreshMyDropshipOrders,
         updateOrderStatus,
         updateOrder,
         deleteOrder,

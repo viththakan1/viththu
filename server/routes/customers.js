@@ -1,13 +1,22 @@
 import express from 'express';
+import mongoose from 'mongoose';
+import { connectDB } from '../config/db.js';
 import { Customer } from '../models/Customer.js';
 import { generateToken, comparePassword, hashPassword, authenticate, requireRole } from '../utils/auth.js';
 import { authLimiter } from '../utils/rateLimiter.js';
 
 const router = express.Router();
 
+const ensureDbConnected = async () => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
+};
+
 // Get all customers (Admin overview only)
 router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
+    await ensureDbConnected();
     const customers = await Customer.find().select('-password').sort({ createdAt: -1 });
     res.json(customers);
   } catch (err) {
@@ -18,6 +27,7 @@ router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, re
 // Register new Customer (Rate limited)
 router.post('/register', authLimiter, async (req, res) => {
   try {
+    await ensureDbConnected();
     const { name, email, password, phone1, phone2, address, district, dob } = req.body;
 
     if (!name || !email || !password) {
@@ -76,6 +86,7 @@ router.post('/register', authLimiter, async (req, res) => {
 // Customer Login (Rate limited)
 router.post('/login', authLimiter, async (req, res) => {
   try {
+    await ensureDbConnected();
     const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
@@ -129,6 +140,7 @@ router.post('/login', authLimiter, async (req, res) => {
 // Get Single Customer (Self or Admin)
 router.get('/:id', authenticate, async (req, res) => {
   try {
+    await ensureDbConnected();
     const isOwner = req.user.id === req.params.id;
     const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
 
@@ -136,7 +148,10 @@ router.get('/:id', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Forbidden: You can only access your own profile.' });
     }
 
-    const customer = await Customer.findOne({ id: req.params.id }).select('-password');
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const customer = await Customer.findOne(idQuery).select('-password');
     if (!customer) {
       return res.status(404).json({ error: 'Customer not found' });
     }
@@ -149,6 +164,7 @@ router.get('/:id', authenticate, async (req, res) => {
 // Update Customer Profile (Self or Admin)
 router.put('/:id', authenticate, async (req, res) => {
   try {
+    await ensureDbConnected();
     const isOwner = req.user.id === req.params.id;
     const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
 
@@ -178,8 +194,12 @@ router.put('/:id', authenticate, async (req, res) => {
       updateData.status = status;
     }
 
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
     const customer = await Customer.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: updateData },
       { new: true }
     ).select('-password');
@@ -201,6 +221,7 @@ router.put('/:id', authenticate, async (req, res) => {
 // Delete Customer (Self or Admin)
 router.delete('/:id', authenticate, async (req, res) => {
   try {
+    await ensureDbConnected();
     const isOwner = req.user.id === req.params.id;
     const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
 
@@ -208,7 +229,10 @@ router.delete('/:id', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Forbidden: You can only delete your own account.' });
     }
 
-    const customer = await Customer.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const customer = await Customer.findOneAndDelete(idQuery);
     if (!customer) {
       return res.status(404).json({ error: 'Customer not found' });
     }

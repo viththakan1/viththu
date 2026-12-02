@@ -39,6 +39,7 @@ export const DropshipperDashboard = () => {
     updateDropshipper,
     products,
     orders,
+    refreshMyDropshipOrders,
     createDropshipOrder,
     formatPrice,
     categories,
@@ -68,6 +69,12 @@ export const DropshipperDashboard = () => {
   useEffect(() => {
     setActiveTab(activeTabFromUrl);
   }, [activeTabFromUrl]);
+
+  useEffect(() => {
+    if (currentDropshipper && typeof refreshMyDropshipOrders === 'function') {
+      refreshMyDropshipOrders();
+    }
+  }, [currentDropshipper, refreshMyDropshipOrders]);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -192,7 +199,7 @@ export const DropshipperDashboard = () => {
   }, [dropshipCart, discountPercent]);
 
   // Handle Multi-Product Order Placement for One Customer
-  const handlePlaceCustomerOrder = (e) => {
+  const handlePlaceCustomerOrder = async (e) => {
     e.preventDefault();
 
     if (dropshipCart.length === 0) {
@@ -236,32 +243,36 @@ export const DropshipperDashboard = () => {
       ? customerAddress
       : `${customerAddress}, ${customerCity}`;
 
-    const newOrder = createDropshipOrder({
-      customerName: customerName.trim(),
-      customerPhone: customerPhone.trim(),
-      customerAltPhone: customerAltPhone.trim(),
-      customerCity: customerCity.trim(),
-      customerAddress: fullDeliveryAddress,
-      paymentMethod,
-      notes: deliveryNotes || `Dropshipped by ${currentDropshipper.storeName}`,
-      wholesaleTotal: cartTotals.wholesaleTotal,
-      sellingTotal: cartTotals.sellingTotal,
-      profit: cartTotals.profit,
-      products: orderProducts,
-      clearCart: true
-    });
+    try {
+      const newOrder = await createDropshipOrder({
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerAltPhone: customerAltPhone.trim(),
+        customerCity: customerCity.trim(),
+        customerAddress: fullDeliveryAddress,
+        paymentMethod,
+        notes: deliveryNotes || `Dropshipped by ${currentDropshipper.storeName}`,
+        wholesaleTotal: cartTotals.wholesaleTotal,
+        sellingTotal: cartTotals.sellingTotal,
+        profit: cartTotals.profit,
+        products: orderProducts,
+        clearCart: true
+      });
 
-    // Reset customer form
-    setCustomerName('');
-    setCustomerPhone('');
-    setCustomerAltPhone('');
-    setCustomerCity('');
-    setCustomerAddress('');
-    setDeliveryNotes('');
+      // Reset customer form
+      setCustomerName('');
+      setCustomerPhone('');
+      setCustomerAltPhone('');
+      setCustomerCity('');
+      setCustomerAddress('');
+      setDeliveryNotes('');
 
-    // Open waybill print sticker immediately
-    setWaybillOrder(newOrder);
-    handleTabChange('orders');
+      // Open waybill print sticker immediately
+      setWaybillOrder(newOrder);
+      handleTabChange('orders');
+    } catch {
+      // Error toast is already handled in StoreContext
+    }
   };
 
   const handleRequestPayout = (e) => {
