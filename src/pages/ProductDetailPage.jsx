@@ -469,7 +469,7 @@ export const ProductDetailPage = () => {
                         onMouseEnter={() => {
                           if (!activeVideoUrl) setSelectedImage(img);
                         }}
-                        className={`relative w-16 h-16 rounded-xl transition-all shrink-0 overflow-hidden cursor-pointer flex items-center justify-center ${
+                        className={`relative w-16 h-16 transition-all shrink-0 overflow-hidden cursor-pointer flex items-center justify-center ${
                           isActive
                             ? 'border-2 border-[#0e86a4] ring-1 ring-[#0e86a4]/20 shadow-xs'
                             : 'border border-slate-200/90 hover:border-slate-300'
@@ -493,7 +493,7 @@ export const ProductDetailPage = () => {
                           className="flex flex-col items-center gap-1 group/vid cursor-pointer shrink-0"
                           title={`Watch ${productVideos.length} product video${productVideos.length > 1 ? 's' : ''}`}
                         >
-                          <div className={`w-16 h-16 rounded-xl bg-[#3d292a] flex items-center justify-center shadow-xs transition-all ${
+                          <div className={`w-16 h-16 bg-[#3d292a] flex items-center justify-center shadow-xs transition-all ${
                             activeVideoUrl
                               ? 'border-2 border-[#0e86a4] ring-1 ring-[#0e86a4]/20'
                               : 'border border-slate-200/50 group-hover/vid:bg-[#4e3536]'
@@ -516,7 +516,7 @@ export const ProductDetailPage = () => {
                   <button
                     type="button"
                     onClick={() => setShowAllThumbnails(true)}
-                    className="w-16 h-16 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/90 text-slate-700 font-semibold text-sm flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    className="w-16 h-16 bg-slate-100 hover:bg-slate-200/80 border border-slate-200/90 text-slate-700 font-semibold text-sm flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     title={`Show ${hiddenThumbCount} more image${hiddenThumbCount > 1 ? 's' : ''}`}
                   >
                     +{hiddenThumbCount}
@@ -525,9 +525,9 @@ export const ProductDetailPage = () => {
               </div>
             )}
 
-            {/* Main Showcase Image: Full image edge-to-edge without container, curve, or white spaces */}
+            {/* Main Showcase Image: Sharp square without container, curve, or white spaces */}
             <div
-              className="relative flex-1 w-full overflow-hidden group select-none"
+              className="relative flex-1 w-full aspect-square flex items-center justify-center overflow-hidden group select-none"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -555,7 +555,7 @@ export const ProductDetailPage = () => {
                   alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`}
                   decoding="async"
                   fetchPriority="high"
-                  className="w-full h-auto block cursor-zoom-in select-none"
+                  className="w-full h-full object-contain block cursor-zoom-in select-none"
                   style={{ imageRendering: '-webkit-optimize-contrast', transform: 'translateZ(0)' }}
                   onClick={() => setIsLightboxOpen(true)}
                 />
