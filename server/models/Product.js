@@ -76,31 +76,26 @@ const ProductSchema = new mongoose.Schema({
   }
 });
 
-ProductSchema.pre('save', async function (next) {
-  try {
-    const titleOrName = this.name || this.title;
-    if (titleOrName && (this.isModified('name') || this.isModified('title') || !this.slug)) {
-      this.slug = await generateUniqueProductSlug(this.constructor, titleOrName, this._id);
-    }
-    // Auto-generate fallback SEO metadata if blank
-    if (titleOrName && !this.seoTitle) {
-      this.seoTitle = `${titleOrName} - Buy Online in Sri Lanka | HaveItAll.lk`;
-    }
-    if (titleOrName && !this.seoDescription) {
-      const shortDesc = (this.description || '').replace(/\s+/g, ' ').slice(0, 160).trim() || `${titleOrName} available at HaveItAll.lk`;
-      const priceStr = Number(this.price || 0).toLocaleString('en-LK');
-      const brandStr = this.brand || 'HaveItAll';
-      this.seoDescription = `${shortDesc} - Rs. ${priceStr}. 100% Authentic ${brandStr} with Islandwide Cash on Delivery in Sri Lanka at HaveItAll.lk.`;
-    }
-    // Synchronize formulation and fabric for backward compatibility
-    if (this.formulation && !this.fabric) {
-      this.fabric = this.formulation;
-    } else if (this.fabric && !this.formulation) {
-      this.formulation = this.fabric;
-    }
-    next();
-  } catch (err) {
-    next(err);
+ProductSchema.pre('save', async function () {
+  const titleOrName = this.name || this.title;
+  if (titleOrName && (this.isModified('name') || this.isModified('title') || !this.slug)) {
+    this.slug = await generateUniqueProductSlug(this.constructor, titleOrName, this._id);
+  }
+  // Auto-generate fallback SEO metadata if blank
+  if (titleOrName && !this.seoTitle) {
+    this.seoTitle = `${titleOrName} - Buy Online in Sri Lanka | HaveItAll.lk`;
+  }
+  if (titleOrName && !this.seoDescription) {
+    const shortDesc = (this.description || '').replace(/\s+/g, ' ').slice(0, 160).trim() || `${titleOrName} available at HaveItAll.lk`;
+    const priceStr = Number(this.price || 0).toLocaleString('en-LK');
+    const brandStr = this.brand || 'HaveItAll';
+    this.seoDescription = `${shortDesc} - Rs. ${priceStr}. 100% Authentic ${brandStr} with Islandwide Cash on Delivery in Sri Lanka at HaveItAll.lk.`;
+  }
+  // Synchronize formulation and fabric for backward compatibility
+  if (this.formulation && !this.fabric) {
+    this.fabric = this.formulation;
+  } else if (this.fabric && !this.formulation) {
+    this.formulation = this.fabric;
   }
 });
 

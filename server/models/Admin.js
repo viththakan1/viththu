@@ -33,15 +33,10 @@ const AdminSchema = new mongoose.Schema({
   }
 });
 
-AdminSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  try {
-    if (!/^\$2[aby]\$\d{2}\$/.test(this.password)) {
-      this.password = await bcrypt.hash(this.password, 10);
-    }
-    next();
-  } catch (err) {
-    next(err);
+AdminSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  if (!/^\$2[aby]\$\d{2}\$/.test(this.password)) {
+    this.password = await bcrypt.hash(this.password, 10);
   }
 });
 

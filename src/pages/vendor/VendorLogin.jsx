@@ -26,6 +26,7 @@ export const VendorLogin = () => {
   const [activeTab, setActiveTab] = useState('login'); // 'login' | 'register'
   const [registeredData, setRegisteredData] = useState(null);
   const [loginAlert, setLoginAlert] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Login state
   const [loginEmail, setLoginEmail] = useState('');
@@ -44,37 +45,59 @@ export const VendorLogin = () => {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
-    const res = await vendorLogin(loginEmail, loginPassword);
-    if (res.success) {
-      navigate('/vendor');
-    } else {
-      setLoginAlert({
-        type: res.pending ? 'pending' : 'error',
-        message: res.error
-      });
+    setIsSubmitting(true);
+    try {
+      const res = await vendorLogin(loginEmail, loginPassword);
+      if (res.success) {
+        navigate('/vendor');
+      } else {
+        setLoginAlert({
+          type: res.pending ? 'pending' : 'error',
+          message: res.error || 'Invalid vendor email or password'
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
-    const res = await vendorRegister({
-      name: regName,
-      email: regEmail,
-      password: regPassword,
-      phone: regPhone,
-      address: regAddress,
-      bankName: regBankName,
-      accountNumber: regAccountNo,
-      accountHolder: regAccountHolder
-    });
-    if (res.success) {
-      setRegisteredData({
-        name: regName,
-        email: regEmail
+    if (String(regPassword).length < 6) {
+      setLoginAlert({
+        type: 'error',
+        message: 'Password must be at least 6 characters long.'
       });
-      setLoginEmail(regEmail);
-      setLoginPassword('');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await vendorRegister({
+        name: regName,
+        email: regEmail,
+        password: regPassword,
+        phone: regPhone,
+        address: regAddress,
+        bankName: regBankName,
+        accountNumber: regAccountNo,
+        accountHolder: regAccountHolder
+      });
+      if (res.success) {
+        setRegisteredData({
+          name: regName,
+          email: regEmail
+        });
+        setLoginEmail(regEmail);
+        setLoginPassword('');
+      } else {
+        setLoginAlert({
+          type: 'error',
+          message: res.error || 'Unable to submit vendor application. Please check your details and try again.'
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -259,14 +282,26 @@ export const VendorLogin = () => {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-700 hover:to-cyan-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+              disabled={isSubmitting}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-700 hover:to-cyan-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <span>Access Vendor Dashboard</span>
+              <span>{isSubmitting ? 'Signing In...' : 'Access Vendor Dashboard'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
         ) : (
           <form onSubmit={handleRegisterSubmit} className="space-y-3">
+            {loginAlert && (
+              <div className="p-3.5 rounded-xl text-xs flex items-start gap-2.5 bg-rose-50 border border-rose-200 text-rose-900">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">Registration Failed</p>
+                  <p className="text-[11px] mt-0.5 leading-relaxed text-slate-600">
+                    {loginAlert.message}
+                  </p>
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Store / Brand Name *
@@ -381,9 +416,10 @@ export const VendorLogin = () => {
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+                disabled={isSubmitting}
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 mt-2"
               >
-                <span>Submit Vendor Application</span>
+                <span>{isSubmitting ? 'Submitting Application...' : 'Submit Vendor Application'}</span>
                 <CheckCircle className="w-4 h-4" />
               </button>
             </form>

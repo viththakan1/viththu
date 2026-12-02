@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { SRI_LANKA_DISTRICTS } from '../utils/sriLankaDistricts';
 import {
@@ -14,20 +14,28 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
-  Sparkles
+  Sparkles,
+  AlertCircle
 } from 'lucide-react';
 
 export const CustomerAuthPage = () => {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { currentCustomer, customerLogin, customerRegister, showToast } = useStore();
 
   const redirectPath = searchParams.get('redirect') || '/profile';
-  const initialMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
+  const isRegisterPath = location.pathname === '/register' || searchParams.get('mode') === 'register';
 
-  const [mode, setMode] = useState(initialMode); // 'login' | 'register'
+  const [mode, setMode] = useState(isRegisterPath ? 'register' : 'login'); // 'login' | 'register'
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  useEffect(() => {
+    setMode(location.pathname === '/register' || searchParams.get('mode') === 'register' ? 'register' : 'login');
+    setAuthError('');
+  }, [location.pathname, searchParams]);
 
   // Login Form
   const [loginEmail, setLoginEmail] = useState('');
@@ -54,41 +62,59 @@ export const CustomerAuthPage = () => {
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    setAuthError('');
     if (!loginEmail.trim() || !loginPassword) {
-      showToast('Please enter both email and password', 'error');
+      const msg = 'Please enter both email and password';
+      setAuthError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     setIsSubmitting(true);
-    const result = await customerLogin(loginEmail, loginPassword);
-    setIsSubmitting(false);
-
-    if (result.success) {
-      navigate(redirectPath, { replace: true });
+    try {
+      const result = await customerLogin(loginEmail, loginPassword);
+      if (result.success) {
+        navigate(redirectPath, { replace: true });
+      } else {
+        setAuthError(result.error || 'Invalid email or password');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
+    setAuthError('');
     if (!registerData.name.trim() || !registerData.email.trim() || !registerData.password) {
-      showToast('Please fill in your name, email, and password', 'error');
+      const msg = 'Please fill in your name, email, and password';
+      setAuthError(msg);
+      showToast(msg, 'error');
       return;
     }
     if (!registerData.phone1.trim()) {
-      showToast('Please enter at least one telephone number', 'error');
+      const msg = 'Please enter at least one telephone number';
+      setAuthError(msg);
+      showToast(msg, 'error');
       return;
     }
     if (registerData.password.length < 6) {
-      showToast('Password must be at least 6 characters long', 'error');
+      const msg = 'Password must be at least 6 characters long';
+      setAuthError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     setIsSubmitting(true);
-    const result = await customerRegister(registerData);
-    setIsSubmitting(false);
-
-    if (result.success) {
-      navigate(redirectPath, { replace: true });
+    try {
+      const result = await customerRegister(registerData);
+      if (result.success) {
+        navigate(redirectPath, { replace: true });
+      } else {
+        setAuthError(result.error || 'Registration failed. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -117,7 +143,7 @@ export const CustomerAuthPage = () => {
           <div className="p-2 bg-slate-100/80 m-4 rounded-2xl flex items-center gap-1 border border-slate-200/50">
             <button
               type="button"
-              onClick={() => setMode('login')}
+              onClick={() => { setMode('login'); setAuthError(''); }}
               className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === 'login'
                   ? 'bg-white text-slate-900 shadow-sm'
@@ -129,7 +155,7 @@ export const CustomerAuthPage = () => {
             </button>
             <button
               type="button"
-              onClick={() => setMode('register')}
+              onClick={() => { setMode('register'); setAuthError(''); }}
               className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === 'register'
                   ? 'bg-white text-slate-900 shadow-sm'
@@ -142,6 +168,12 @@ export const CustomerAuthPage = () => {
           </div>
 
           <div className="p-6 sm:p-8">
+            {authError && (
+              <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{authError}</span>
+              </div>
+            )}
             {mode === 'login' ? (
               /* LOGIN FORM */
               <form onSubmit={handleLoginSubmit} className="space-y-4">

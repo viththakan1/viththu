@@ -24,6 +24,7 @@ export const DropshipperLogin = () => {
   const [activeTab, setActiveTab] = useState('login'); // 'login' | 'register'
   const [registeredData, setRegisteredData] = useState(null);
   const [loginAlert, setLoginAlert] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Login form state
   const [loginEmail, setLoginEmail] = useState('');
@@ -42,38 +43,60 @@ export const DropshipperLogin = () => {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
-    const res = await dropshipperLogin(loginEmail, loginPassword);
-    if (res.success) {
-      navigate('/dropshipper');
-    } else {
-      setLoginAlert({
-        type: res.pending ? 'pending' : 'error',
-        message: res.error
-      });
+    setIsSubmitting(true);
+    try {
+      const res = await dropshipperLogin(loginEmail, loginPassword);
+      if (res.success) {
+        navigate('/dropshipper');
+      } else {
+        setLoginAlert({
+          type: res.pending ? 'pending' : 'error',
+          message: res.error || 'Invalid dropshipper email or password'
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setLoginAlert(null);
-    const res = await dropshipperRegister({
-      name: regName,
-      storeName: regStoreName,
-      email: regEmail,
-      password: regPassword,
-      phone: regPhone,
-      bankName: regBankName,
-      accountNumber: regAccountNo,
-      accountHolder: regAccountHolder
-    });
-    if (res.success) {
-      setRegisteredData({
-        name: regName,
-        storeName: regStoreName || `${regName}'s Store`,
-        email: regEmail
+    if (String(regPassword).length < 6) {
+      setLoginAlert({
+        type: 'error',
+        message: 'Password must be at least 6 characters long.'
       });
-      setLoginEmail(regEmail);
-      setLoginPassword('');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await dropshipperRegister({
+        name: regName,
+        storeName: regStoreName,
+        email: regEmail,
+        password: regPassword,
+        phone: regPhone,
+        bankName: regBankName,
+        accountNumber: regAccountNo,
+        accountHolder: regAccountHolder
+      });
+      if (res.success) {
+        setRegisteredData({
+          name: regName,
+          storeName: regStoreName || `${regName}'s Store`,
+          email: regEmail
+        });
+        setLoginEmail(regEmail);
+        setLoginPassword('');
+      } else {
+        setLoginAlert({
+          type: 'error',
+          message: res.error || 'Unable to submit dropshipper application. Please check your details and try again.'
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -258,14 +281,26 @@ export const DropshipperLogin = () => {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+              disabled={isSubmitting}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <span>Access Dropshipper Dashboard</span>
+              <span>{isSubmitting ? 'Signing In...' : 'Access Dropshipper Dashboard'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
         ) : (
           <form onSubmit={handleRegisterSubmit} className="space-y-3">
+            {loginAlert && (
+              <div className="p-3.5 rounded-xl text-xs flex items-start gap-2.5 bg-rose-50 border border-rose-200 text-rose-900">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">Registration Failed</p>
+                  <p className="text-[11px] mt-0.5 leading-relaxed text-slate-600">
+                    {loginAlert.message}
+                  </p>
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Your Full Name *
@@ -380,9 +415,10 @@ export const DropshipperLogin = () => {
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+                disabled={isSubmitting}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 mt-2"
               >
-                <span>Submit Dropshipper Application</span>
+                <span>{isSubmitting ? 'Submitting Application...' : 'Submit Dropshipper Application'}</span>
                 <CheckCircle className="w-4 h-4" />
               </button>
             </form>

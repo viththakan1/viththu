@@ -819,8 +819,10 @@ export const StoreProvider = ({ children }) => {
       }
       return { success: false, error: res?.error || 'Invalid credentials' };
     } catch (err) {
-      showToast(err.message || 'Invalid vendor email or password', 'error');
-      return { success: false, error: err.message };
+      const msg = err.message || 'Invalid vendor email or password';
+      const isPending = msg.toLowerCase().includes('pending');
+      showToast(msg, isPending ? 'info' : 'error');
+      return { success: false, pending: isPending, error: msg };
     }
   };
 
@@ -942,8 +944,10 @@ export const StoreProvider = ({ children }) => {
       }
       return { success: false, error: res?.error || 'Invalid credentials' };
     } catch (err) {
-      showToast(err.message || 'Invalid dropshipper email or password', 'error');
-      return { success: false, error: err.message };
+      const msg = err.message || 'Invalid dropshipper email or password';
+      const isPending = msg.toLowerCase().includes('pending');
+      showToast(msg, isPending ? 'info' : 'error');
+      return { success: false, pending: isPending, error: msg };
     }
   };
 

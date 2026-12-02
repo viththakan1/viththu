@@ -84,7 +84,11 @@ router.post('/', authLimiter, async (req, res) => {
     if (!data.name || !data.email || !data.password) {
       return res.status(400).json({ error: 'Name, email, and password are required' });
     }
+    if (String(data.password).length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    }
 
+    data.name = String(data.name).trim();
     data.email = String(data.email).trim().toLowerCase();
     const existing = await Dropshipper.findOne({ email: data.email });
     if (existing) {
