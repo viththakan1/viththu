@@ -469,9 +469,9 @@ export const ProductDetailPage = () => {
                         onMouseEnter={() => {
                           if (!activeVideoUrl) setSelectedImage(img);
                         }}
-                        className={`relative w-16 h-16 rounded-xl bg-white p-1.5 transition-all shrink-0 overflow-hidden cursor-pointer flex items-center justify-center ${
+                        className={`relative w-16 h-16 rounded-xl transition-all shrink-0 overflow-hidden cursor-pointer flex items-center justify-center ${
                           isActive
-                            ? 'border-2 border-[#0e86a4] ring-1 ring-[#0e86a4]/15 shadow-xs'
+                            ? 'border-2 border-[#0e86a4] ring-1 ring-[#0e86a4]/20 shadow-xs'
                             : 'border border-slate-200/90 hover:border-slate-300'
                         }`}
                         title={`View angle ${idx + 1}`}
@@ -479,7 +479,7 @@ export const ProductDetailPage = () => {
                         <img
                           src={optimizeProductImage(img, 320, 90)}
                           alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka - View ${idx + 1}`}
-                          className="w-full h-full object-contain rounded-lg"
+                          className="w-full h-full object-cover"
                           loading="lazy"
                           decoding="async"
                         />
@@ -525,14 +525,14 @@ export const ProductDetailPage = () => {
               </div>
             )}
 
-            {/* Main Showcase Image: Pure White Card matching reference */}
+            {/* Main Showcase Image: Full image edge-to-edge without container or white spaces */}
             <div
-              className="relative flex-1 w-full aspect-square max-h-[600px] flex items-center justify-center rounded-xl overflow-hidden bg-white shadow-[0_6px_28px_rgba(15,23,42,0.07)] border border-slate-100 group select-none p-6 sm:p-10"
+              className="relative flex-1 w-full rounded-xl overflow-hidden group select-none"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
               {activeVideoUrl ? (
-                <div className="w-full h-full flex items-center justify-center bg-black rounded-lg overflow-hidden relative">
+                <div className="w-full aspect-square flex items-center justify-center bg-black rounded-xl overflow-hidden relative">
                   <video
                     src={activeVideoUrl}
                     controls
@@ -555,7 +555,7 @@ export const ProductDetailPage = () => {
                   alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`}
                   decoding="async"
                   fetchPriority="high"
-                  className="w-full h-full object-contain object-center transition-transform duration-500 group-hover:scale-[1.03] cursor-zoom-in select-none"
+                  className="w-full h-auto block cursor-zoom-in select-none"
                   style={{ imageRendering: '-webkit-optimize-contrast', transform: 'translateZ(0)' }}
                   onClick={() => setIsLightboxOpen(true)}
                 />
