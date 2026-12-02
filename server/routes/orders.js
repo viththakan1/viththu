@@ -4,6 +4,7 @@ import { connectDB } from '../config/db.js';
 import { Order } from '../models/Order.js';
 import { Setting } from '../models/Setting.js';
 import { Dropshipper } from '../models/Dropshipper.js';
+import { Coupon } from '../models/Coupon.js';
 import { authenticate, requireRole, optionalAuth } from '../utils/auth.js';
 import { checkoutLimiter } from '../utils/rateLimiter.js';
 
@@ -124,6 +125,7 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
     if (data.subtotal !== undefined) data.subtotal = Number(data.subtotal) || 0;
     if (data.shipping !== undefined) data.shipping = Number(data.shipping) || 0;
     if (data.discount !== undefined) data.discount = Number(data.discount) || 0;
+    if (data.couponCode) data.couponCode = String(data.couponCode).trim().toUpperCase();
 
     // Attach verified customer/dropshipper identity if authenticated
     const userRole = String(req.user?.role || '').toLowerCase();
@@ -177,6 +179,14 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
       { $set: data },
       { upsert: true, new: true, runValidators: true }
     );
+
+    // Track coupon usage count in MongoDB if a coupon code was used
+    if (data.couponCode) {
+      await Coupon.findOneAndUpdate(
+        { code: String(data.couponCode).trim().toUpperCase() },
+        { $inc: { usedCount: 1 } }
+      ).catch(() => {});
+    }
 
     // If authenticated dropshipper placed a dropship order, update their wallet & order count safely on server
     if (req.user && userRole === 'dropshipper' && data.isDropship) {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { ShippingWaybill } from '../components/common/ShippingWaybill';
+import { PromoCodeBox } from '../components/common/PromoCodeBox';
 import { FARDAR_CITIES_BY_DISTRICT } from '../utils/fardarCities';
 import {
   sanitizeNameInput,
@@ -28,6 +29,8 @@ export const CheckoutPage = () => {
   const {
     cart,
     cartSubtotal,
+    couponDiscountAmount = 0,
+    appliedCoupon,
     formatPrice,
     settings,
     createOrder,
@@ -69,9 +72,10 @@ export const CheckoutPage = () => {
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [copiedBank, setCopiedBank] = useState(false);
 
+  const discountAmount = Math.min(cartSubtotal, Number(couponDiscountAmount) || 0);
   const isFreeShipping = cartSubtotal >= (settings.freeShippingThreshold || 5000);
   const shippingAmount = isFreeShipping || cartSubtotal === 0 ? 0 : (settings.standardShippingRate || 450);
-  const grandTotal = cartSubtotal + shippingAmount;
+  const grandTotal = Math.max(0, cartSubtotal - discountAmount) + shippingAmount;
 
   if (isSubmitting) {
     return (
@@ -169,6 +173,8 @@ export const CheckoutPage = () => {
         })),
         total: grandTotal,
         subtotal: cartSubtotal,
+        discount: discountAmount,
+        couponCode: discountAmount > 0 ? (appliedCoupon?.code || '') : '',
         shipping: shippingAmount,
         paymentMethod: formData.paymentMethod,
         notes: formData.notes
@@ -544,11 +550,21 @@ export const CheckoutPage = () => {
               ))}
             </div>
 
+            <div className="border-t border-slate-100 pt-4">
+              <PromoCodeBox />
+            </div>
+
             <div className="border-t border-slate-100 pt-4 space-y-2 text-xs text-slate-600">
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span className="font-semibold text-slate-900">{formatPrice(cartSubtotal)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald-600 font-medium">
+                  <span>Promo Discount ({appliedCoupon?.code})</span>
+                  <span>-{formatPrice(discountAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Islandwide Delivery</span>
                 <span className="font-semibold text-slate-900">

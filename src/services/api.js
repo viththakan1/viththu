@@ -123,6 +123,13 @@ export const api = {
   getSettings: () => request('/settings'),
   updateSettings: (data) => request('/settings', { method: 'PUT', body: JSON.stringify(data) }),
 
+  // Coupons
+  getCoupons: () => request('/coupons'),
+  createCoupon: (data) => request('/coupons', { method: 'POST', body: JSON.stringify(data) }),
+  updateCoupon: (id, data) => request(`/coupons/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteCoupon: (id) => request(`/coupons/${id}`, { method: 'DELETE' }),
+  validateCoupon: (code, items) => request('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, items }) }),
+
   // Vendors
   getVendors: () => request('/vendors'),
   createVendor: (data) => request('/vendors', { method: 'POST', body: JSON.stringify(data) }),

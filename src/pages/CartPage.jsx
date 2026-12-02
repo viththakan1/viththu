@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
-import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Check, MessageSquare, ChevronLeft } from 'lucide-react';
+import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, MessageSquare, ChevronLeft } from 'lucide-react';
+import { PromoCodeBox } from '../components/common/PromoCodeBox';
 import { getProductPath } from '../utils/productUrl';
 import { isGenericSize, isGenericColor } from '../utils/variantHelpers';
 import { proxyImageUrl } from '../utils/imageProxy';
@@ -12,38 +13,19 @@ export const CartPage = () => {
     updateCartQuantity,
     removeFromCart,
     cartSubtotal,
+    couponDiscountAmount = 0,
+    appliedCoupon,
     formatPrice,
     settings,
     getWhatsAppCartLink
   } = useStore();
 
-  const [couponCode, setCouponCode] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
-  const [couponApplied, setCouponApplied] = useState(false);
-  const [couponError, setCouponError] = useState('');
-
   const navigate = useNavigate();
 
-  const handleApplyCoupon = (e) => {
-    e.preventDefault();
-    const code = couponCode.trim().toUpperCase();
-    if (code === 'HAVEITALL10' || code === 'WELCOME10' || code === 'BEAUTY10') {
-      setDiscountPercent(10);
-      setCouponApplied(true);
-      setCouponError('');
-    } else if (code === 'FESTIVE20' || code === 'BEAUTY20') {
-      setDiscountPercent(20);
-      setCouponApplied(true);
-      setCouponError('');
-    } else {
-      setCouponError('Invalid coupon code. Try HAVEITALL10 or BEAUTY20');
-    }
-  };
-
-  const discountAmount = Math.round((cartSubtotal * discountPercent) / 100);
+  const discountAmount = Math.min(cartSubtotal, Number(couponDiscountAmount) || 0);
   const isFreeShipping = cartSubtotal >= (settings.freeShippingThreshold || 5000);
   const shippingAmount = isFreeShipping || cartSubtotal === 0 ? 0 : (settings.standardShippingRate || 450);
-  const finalTotal = cartSubtotal - discountAmount + shippingAmount;
+  const finalTotal = Math.max(0, cartSubtotal - discountAmount) + shippingAmount;
 
   if (cart.length === 0) {
     return (
@@ -157,34 +139,7 @@ export const CartPage = () => {
             <h2 className="font-heading text-lg font-bold text-slate-900">Order Summary</h2>
 
             {/* Coupon Code Input */}
-            <form onSubmit={handleApplyCoupon} className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-600">Promo Code</label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={couponCode}
-                  onChange={e => setCouponCode(e.target.value)}
-                  placeholder="e.g. HAVEITALL10"
-                  disabled={couponApplied}
-                  className="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-cyan-500 font-mono uppercase"
-                />
-                <button
-                  type="submit"
-                  disabled={couponApplied || !couponCode.trim()}
-                  className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 disabled:opacity-50 transition-colors"
-                >
-                  {couponApplied ? 'Applied' : 'Apply'}
-                </button>
-              </div>
-              {couponApplied && (
-                <p className="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5" /> Coupon code applied ({discountPercent}% off)!
-                </p>
-              )}
-              {couponError && (
-                <p className="text-[11px] text-rose-500 font-medium">{couponError}</p>
-              )}
-            </form>
+            <PromoCodeBox />
 
             {/* Calculations */}
             <div className="space-y-2.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
@@ -194,7 +149,7 @@ export const CartPage = () => {
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-medium">
-                  <span>Discount ({discountPercent}%)</span>
+                  <span>Discount {appliedCoupon?.code ? `(${appliedCoupon.code})` : ''}</span>
                   <span>-{formatPrice(discountAmount)}</span>
                 </div>
               )}

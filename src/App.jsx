@@ -30,6 +30,7 @@ import { AdminCategories } from './pages/admin/AdminCategories';
 import { AdminBrands } from './pages/admin/AdminBrands';
 import { AdminOrders } from './pages/admin/AdminOrders';
 import { AdminProductAnalytics } from './pages/admin/AdminProductAnalytics';
+import { AdminCoupons } from './pages/admin/AdminCoupons';
 import { AdminVendors } from './pages/admin/AdminVendors';
 import { AdminDropshippers } from './pages/admin/AdminDropshippers';
 import { AdminBanners } from './pages/admin/AdminBanners';
@@ -131,6 +132,7 @@ export function App() {
             <Route path="brands" element={<AdminBrands />} />
             <Route path="orders" element={<AdminOrders />} />
             <Route path="product-analytics" element={<AdminProductAnalytics />} />
+            <Route path="coupons" element={<AdminCoupons />} />
             <Route path="vendors" element={<AdminVendors />} />
             <Route path="dropshippers" element={<AdminDropshippers />} />
             <Route path="banners" element={<AdminBanners />} />

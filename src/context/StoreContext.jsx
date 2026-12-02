@@ -14,6 +14,7 @@ import {
 } from '../data/initialData';
 import { optimizeProductImage } from '../utils/imageOptimizer';
 import { api } from '../services/api';
+import { evaluateCouponForCart, normalizeCouponCode } from '../utils/couponHelpers';
 
 const StoreContext = createContext();
 
@@ -151,6 +152,10 @@ export const StoreProvider = ({ children }) => {
     return Array.isArray(saved) ? saved : [];
   });
 
+  // Applied promo coupon & Admin coupons list
+  const [appliedCoupon, setAppliedCoupon] = useState(() => safeStorageGet('haveitall_applied_coupon', null));
+  const [coupons, setCoupons] = useState([]);
+
   // Wishlist: array of product IDs
   const [wishlist, setWishlist] = useState(() => {
     const saved = safeStorageGet('haveitall_wishlist', null);
@@ -265,6 +270,7 @@ export const StoreProvider = ({ children }) => {
         if (Array.isArray(bootstrap.reviews)) setReviews(bootstrap.reviews);
         if (Array.isArray(bootstrap.vendors)) setVendors(bootstrap.vendors);
         if (Array.isArray(bootstrap.dropshippers)) setDropshippers(bootstrap.dropshippers);
+        if (Array.isArray(bootstrap.coupons)) setCoupons(bootstrap.coupons);
         if (bootstrap.settings) {
           applyServerSettings(bootstrap.settings);
         }
@@ -531,12 +537,103 @@ export const StoreProvider = ({ children }) => {
     });
   };
 
+  useEffect(() => {
+    safeStorageSet('haveitall_applied_coupon', appliedCoupon);
+  }, [appliedCoupon]);
+
   const clearCart = () => {
     setCart([]);
+    setAppliedCoupon(null);
   };
 
   const cartSubtotal = cart.reduce((acc, item) => acc + (item.product.price * item.quantity), 0);
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+
+  const couponEvaluation = appliedCoupon ? evaluateCouponForCart(appliedCoupon, cart) : { valid: false, discountAmount: 0 };
+  const couponDiscountAmount = couponEvaluation.valid ? couponEvaluation.discountAmount : 0;
+
+  const applyCouponCode = async (rawCode) => {
+    const code = normalizeCouponCode(rawCode);
+    if (!code) {
+      return { success: false, error: 'Please enter a coupon code.' };
+    }
+    const items = cart.map((item) => ({
+      productId: item.product?.id || item.product?._id,
+      name: item.product?.name,
+      category: item.product?.category,
+      subCategories: item.product?.subCategories || [],
+      brand: item.product?.brand || '',
+      price: Number(item.product?.price) || 0,
+      quantity: Number(item.quantity) || 1
+    }));
+
+    try {
+      const res = await api.validateCoupon(code, items);
+      if (res?.success && res?.coupon) {
+        setAppliedCoupon(res.coupon);
+        showToast(`Coupon "${res.coupon.code}" applied (-${formatPrice(res.discountAmount)})!`, 'success');
+        return { success: true, coupon: res.coupon, discountAmount: res.discountAmount };
+      }
+      return { success: false, error: res?.error || 'Invalid coupon code.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Invalid coupon code.' };
+    }
+  };
+
+  const removeAppliedCoupon = () => {
+    setAppliedCoupon(null);
+    showToast('Coupon removed', 'info');
+  };
+
+  const refreshCoupons = useCallback(async () => {
+    try {
+      const res = await api.getCoupons();
+      if (Array.isArray(res)) {
+        setCoupons(res);
+      }
+    } catch (err) {
+      console.warn('Could not refresh coupons:', err?.message || err);
+    }
+  }, []);
+
+  const addCoupon = async (couponData) => {
+    try {
+      const created = await api.createCoupon(couponData);
+      setCoupons(prev => [created, ...prev.filter(c => c.id !== created.id)]);
+      showToast(`Coupon "${created.code}" created and saved!`, 'success');
+      return { success: true, coupon: created };
+    } catch (err) {
+      const msg = err?.message || 'Failed to create coupon';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
+  const updateCoupon = async (id, updates) => {
+    try {
+      const updated = await api.updateCoupon(id, updates);
+      setCoupons(prev => prev.map(c => (c.id === id || c._id === id ? updated : c)));
+      showToast(`Coupon "${updated.code}" updated!`, 'success');
+      return { success: true, coupon: updated };
+    } catch (err) {
+      const msg = err?.message || 'Failed to update coupon';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
+  const deleteCoupon = async (id) => {
+    try {
+      await api.deleteCoupon(id);
+      setCoupons(prev => prev.filter(c => c.id !== id && c._id !== id));
+      showToast('Coupon deleted', 'info');
+      return { success: true };
+    } catch (err) {
+      const msg = err?.message || 'Failed to delete coupon';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
 
   // Wishlist operations (deprecated - no-ops for backward compatibility)
   const toggleWishlist = () => {};
@@ -1792,6 +1889,16 @@ export const StoreProvider = ({ children }) => {
         reviews,
         cart,
         wishlist,
+        coupons,
+        appliedCoupon,
+        couponEvaluation,
+        couponDiscountAmount,
+        applyCouponCode,
+        removeAppliedCoupon,
+        refreshCoupons,
+        addCoupon,
+        updateCoupon,
+        deleteCoupon,
         backendConnected,
         refreshStoreData,
         isSearchOpen,

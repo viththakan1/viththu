@@ -28,7 +28,8 @@ import {
   Calendar,
   Loader2,
   Eye,
-  BarChart2
+  BarChart2,
+  Ticket
 } from 'lucide-react';
 import { processImagesFor4K } from '../../utils/imageOptimizer';
 import { DEPARTMENT_SUBCATEGORIES, matchesSubcategory } from '../../utils/departmentCategories';
@@ -1199,6 +1200,13 @@ export const AdminProducts = () => {
                         title="View Customer Orders & Views"
                       >
                         <BarChart2 className="w-4 h-4" />
+                      </Link>
+                      <Link
+                        to={`/admin/coupons?productId=${encodeURIComponent(p.id)}`}
+                        className="p-1.5 text-slate-400 hover:text-purple-700 rounded-lg hover:bg-purple-50 transition-colors"
+                        title="Create Coupon for this Product"
+                      >
+                        <Ticket className="w-4 h-4" />
                       </Link>
                       <button
                         onClick={() => handleOpenEdit(p)}

@@ -21,6 +21,7 @@ import { Dropshipper } from './models/Dropshipper.js';
 import { Review } from './models/Review.js';
 import { Order } from './models/Order.js';
 import { Message } from './models/Message.js';
+import { Coupon } from './models/Coupon.js';
 
 import productsRouter from './routes/products.js';
 import categoriesRouter from './routes/categories.js';
@@ -34,6 +35,7 @@ import dropshippersRouter from './routes/dropshippers.js';
 import reviewsRouter from './routes/reviews.js';
 import customersRouter from './routes/customers.js';
 import adminRouter, { ensureAdminExists } from './routes/admin.js';
+import couponsRouter from './routes/coupons.js';
 import courierRouter from './routes/courier.js';
 import imageProxyRouter from './routes/imageProxy.js';
 import { backfillProductSlugs } from './utils/backfillSlugs.js';
@@ -140,14 +142,16 @@ app.get('/api/bootstrap', optionalAuth, async (req, res) => {
     let dropshippers = [];
     let orders = [];
     let messages = [];
+    let coupons = [];
 
-    // PRIVACY & SECURITY GUARD: Only authenticated administrators can access customer orders, messages, vendors, and dropshippers
+    // PRIVACY & SECURITY GUARD: Only authenticated administrators can access customer orders, messages, vendors, dropshippers, and coupons
     if (isAdmin) {
-      [vendors, dropshippers, orders, messages] = await Promise.all([
+      [vendors, dropshippers, orders, messages, coupons] = await Promise.all([
         Vendor.find().select('-password').lean().catch(() => []),
         Dropshipper.find().select('-password').lean().catch(() => []),
         Order.find().sort({ createdAt: -1, _id: -1 }).lean().catch(() => []),
-        Message.find().sort({ createdAt: -1, _id: -1 }).lean().catch(() => [])
+        Message.find().sort({ createdAt: -1, _id: -1 }).lean().catch(() => []),
+        Coupon.find().sort({ createdAt: -1, _id: -1 }).lean().catch(() => [])
       ]);
     }
 
@@ -161,7 +165,8 @@ app.get('/api/bootstrap', optionalAuth, async (req, res) => {
       vendors,
       dropshippers,
       orders,
-      messages
+      messages,
+      coupons
     });
   } catch (err) {
     console.error('Bootstrap error:', err.message);
@@ -182,6 +187,7 @@ app.use('/api/dropshippers', dropshippersRouter);
 app.use('/api/reviews', reviewsRouter);
 app.use('/api/customers', customersRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/coupons', couponsRouter);
 app.use(['/api/courier', '/courier', '/api/fardar', '/fardar'], courierRouter);
 app.use(['/api/image-proxy', '/image-proxy'], imageProxyRouter);
 
