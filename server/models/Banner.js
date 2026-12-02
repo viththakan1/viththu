@@ -10,7 +10,8 @@ const BannerSchema = new mongoose.Schema({
   link: { type: String, default: '/shop' },
   bgGradient: { type: String, default: 'from-slate-900 to-slate-800' },
   image: { type: String, default: '' },
-  pages: { type: [String], default: ['Home'] }
+  pages: { type: [String], default: ['Home'] },
+  sortOrder: { type: Number, default: 0 }
 }, {
   timestamps: true,
   toJSON: {

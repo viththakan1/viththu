@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   INITIAL_PRODUCTS,
@@ -88,14 +88,14 @@ export const StoreProvider = ({ children }) => {
       return {
         ...INITIAL_SETTINGS,
         ...base,
-        name: 'HAVEITALL',
-        storeName: 'HAVEITALL',
-        tagline: '100% Authentic Skincare, Cosmetics & Lifestyle Essentials',
-        email: base.email || 'buyclicks2020@gmail.com',
+        name: base.name || INITIAL_SETTINGS.name || 'HAVEITALL',
+        storeName: base.storeName || base.name || INITIAL_SETTINGS.storeName || 'HAVEITALL',
+        tagline: base.tagline || INITIAL_SETTINGS.tagline || '100% Authentic Skincare, Cosmetics & Lifestyle Essentials',
+        email: base.email || INITIAL_SETTINGS.email || 'buyclicks2020@gmail.com',
         bankDetails: {
           ...(INITIAL_SETTINGS.bankDetails || {}),
           ...(base.bankDetails || {}),
-          accountName: 'HAVEITALL (Pvt) Ltd'
+          accountName: base.bankDetails?.accountName || INITIAL_SETTINGS.bankDetails?.accountName || 'HAVEITALL (Pvt) Ltd'
         }
       };
     } catch {
@@ -127,37 +127,22 @@ export const StoreProvider = ({ children }) => {
     };
   });
 
-  // Orders
+  // Orders (populated dynamically from MongoDB Atlas)
   const [orders, setOrders] = useState(() => {
-    let seq = 18666230;
-    try {
-      const saved = safeStorageGet('haveitall_orders', null);
-      if (!Array.isArray(saved) || saved.length === 0) {
-        return INITIAL_ORDERS.map(o => ({
-          ...o,
-          waybillNumber: o.waybillNumber || String(seq++),
-          trackingNumber: o.trackingNumber || String(seq)
-        }));
-      }
-      return saved.map(o => ({
-        ...o,
-        waybillNumber: (o.waybillNumber && /^\d{7,8}$/.test(o.waybillNumber)) ? o.waybillNumber : String(seq++)
-      }));
-    } catch {
-      return INITIAL_ORDERS;
-    }
+    const saved = safeStorageGet('haveitall_orders', null);
+    return Array.isArray(saved) ? saved : [];
   });
 
-  // Messages / Inquiries
+  // Messages / Inquiries (populated dynamically from MongoDB Atlas)
   const [messages, setMessages] = useState(() => {
     const saved = safeStorageGet('haveitall_messages', null);
-    return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_MESSAGES;
+    return Array.isArray(saved) ? saved : [];
   });
 
-  // Reviews & Comments
+  // Reviews & Comments (populated dynamically from MongoDB Atlas)
   const [reviews, setReviews] = useState(() => {
     const saved = safeStorageGet('haveitall_reviews', null);
-    return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_REVIEWS;
+    return Array.isArray(saved) ? saved : INITIAL_REVIEWS;
   });
 
   // Cart: [{ product, size, color, quantity }]
@@ -175,7 +160,7 @@ export const StoreProvider = ({ children }) => {
   // Multi-Vendor State
   const [vendors, setVendors] = useState(() => {
     const saved = safeStorageGet('haveitall_vendors', null);
-    return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_VENDORS;
+    return Array.isArray(saved) ? saved : [];
   });
 
   const [currentVendor, setCurrentVendor] = useState(() => {
@@ -185,7 +170,7 @@ export const StoreProvider = ({ children }) => {
   // Dropshipper State
   const [dropshippers, setDropshippers] = useState(() => {
     const saved = safeStorageGet('haveitall_dropshippers', null);
-    return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_DROPSHIPPERS;
+    return Array.isArray(saved) ? saved : [];
   });
 
   const [currentDropshipper, setCurrentDropshipper] = useState(() => {
@@ -224,145 +209,131 @@ export const StoreProvider = ({ children }) => {
     } catch {}
   }, []);
 
-  // Sync data from MongoDB Atlas Backend on load
+  const isMountedRef = useRef(true);
   useEffect(() => {
-    let isMounted = true;
-    const syncFromAtlas = async () => {
-      try {
-        setLoading(true);
-        // Fast single-roundtrip bootstrap
-        const bootstrap = await api.getBootstrap().catch(() => null);
-        if (bootstrap && isMounted) {
-          setBackendConnected(true);
-          if (Array.isArray(bootstrap.products)) setProducts(bootstrap.products);
-          if (Array.isArray(bootstrap.categories)) {
-            setCategories(bootstrap.categories.length > 0 ? bootstrap.categories : INITIAL_CATEGORIES);
-          }
-          if (Array.isArray(bootstrap.brands)) setBrands(bootstrap.brands);
-          if (Array.isArray(bootstrap.banners)) setBanners(bootstrap.banners);
-          if (Array.isArray(bootstrap.orders)) {
-            const sortedOrders = [...bootstrap.orders].sort((a, b) => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
+
+  const applyServerSettings = useCallback((serverSettings) => {
+    if (!serverSettings || typeof serverSettings !== 'object') return;
+    setSettings(prev => ({
+      ...INITIAL_SETTINGS,
+      ...prev,
+      ...serverSettings,
+      name: serverSettings.name || prev.name || INITIAL_SETTINGS.name || 'HAVEITALL',
+      storeName: serverSettings.storeName || serverSettings.name || prev.storeName || INITIAL_SETTINGS.storeName || 'HAVEITALL',
+      tagline: serverSettings.tagline || prev.tagline || INITIAL_SETTINGS.tagline || '100% Authentic Skincare, Cosmetics & Lifestyle Essentials',
+      email: serverSettings.email || prev.email || 'buyclicks2020@gmail.com',
+      bankDetails: {
+        ...(INITIAL_SETTINGS.bankDetails || {}),
+        ...(prev.bankDetails || {}),
+        ...(serverSettings.bankDetails || {}),
+        accountName: serverSettings.bankDetails?.accountName || prev.bankDetails?.accountName || 'HAVEITALL (Pvt) Ltd'
+      }
+    }));
+    if (serverSettings.sliderSettings && typeof serverSettings.sliderSettings === 'object') {
+      setSliderSettings(prev => ({ ...prev, ...serverSettings.sliderSettings }));
+    }
+    if (serverSettings.waybillSettings && typeof serverSettings.waybillSettings === 'object') {
+      setWaybillSettings(prev => ({ ...prev, ...serverSettings.waybillSettings }));
+    }
+  }, []);
+
+  // Sync data from MongoDB Atlas Backend (callable on load, after login, and manually)
+  const refreshStoreData = useCallback(async ({ silent = false } = {}) => {
+    try {
+      if (!silent) setLoading(true);
+      const bootstrap = await api.getBootstrap().catch(() => null);
+      if (bootstrap && isMountedRef.current) {
+        setBackendConnected(true);
+        if (Array.isArray(bootstrap.products)) setProducts(bootstrap.products);
+        if (Array.isArray(bootstrap.categories)) {
+          setCategories(bootstrap.categories.length > 0 ? bootstrap.categories : INITIAL_CATEGORIES);
+        }
+        if (Array.isArray(bootstrap.brands)) setBrands(bootstrap.brands);
+        if (Array.isArray(bootstrap.banners)) setBanners(bootstrap.banners);
+        if (Array.isArray(bootstrap.orders)) {
+          const sortedOrders = [...bootstrap.orders].sort((a, b) => {
+            const dateA = new Date(a.createdAt || a.date || 0).getTime();
+            const dateB = new Date(b.createdAt || b.date || 0).getTime();
+            return dateB - dateA;
+          });
+          setOrders(sortedOrders);
+        }
+        if (Array.isArray(bootstrap.messages)) setMessages(bootstrap.messages);
+        if (Array.isArray(bootstrap.reviews)) setReviews(bootstrap.reviews);
+        if (Array.isArray(bootstrap.vendors)) setVendors(bootstrap.vendors);
+        if (Array.isArray(bootstrap.dropshippers)) setDropshippers(bootstrap.dropshippers);
+        if (bootstrap.settings) {
+          applyServerSettings(bootstrap.settings);
+        }
+        return true;
+      }
+
+      const health = await api.checkHealth().catch(() => null);
+      if (health?.status === 'ok' && isMountedRef.current) {
+        setBackendConnected(true);
+
+        const [
+          prodRes,
+          catRes,
+          brandRes,
+          orderRes,
+          bannerRes,
+          msgRes,
+          setRes,
+          venRes,
+          dropRes,
+          revRes
+        ] = await Promise.allSettled([
+          api.getProducts(),
+          api.getCategories(),
+          api.getBrands(),
+          api.getOrders(),
+          api.getBanners(),
+          api.getMessages(),
+          api.getSettings(),
+          api.getVendors(),
+          api.getDropshippers(),
+          api.getReviews()
+        ]);
+
+        if (isMountedRef.current) {
+          if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value)) setProducts(prodRes.value);
+          if (catRes.status === 'fulfilled' && Array.isArray(catRes.value)) setCategories(catRes.value);
+          if (brandRes.status === 'fulfilled' && Array.isArray(brandRes.value)) setBrands(brandRes.value);
+          if (orderRes.status === 'fulfilled' && Array.isArray(orderRes.value)) {
+            const sortedOrders = [...orderRes.value].sort((a, b) => {
               const dateA = new Date(a.createdAt || a.date || 0).getTime();
               const dateB = new Date(b.createdAt || b.date || 0).getTime();
               return dateB - dateA;
             });
             setOrders(sortedOrders);
           }
-          if (Array.isArray(bootstrap.messages)) setMessages(bootstrap.messages);
-          if (Array.isArray(bootstrap.reviews)) setReviews(bootstrap.reviews);
-          if (Array.isArray(bootstrap.vendors)) setVendors(bootstrap.vendors);
-          if (Array.isArray(bootstrap.dropshippers)) setDropshippers(bootstrap.dropshippers);
-          if (bootstrap.settings) {
-            setSettings(prev => ({
-              ...INITIAL_SETTINGS,
-              ...prev,
-              ...bootstrap.settings,
-              name: 'HAVEITALL',
-              storeName: 'HAVEITALL',
-              tagline: '100% Authentic Skincare, Cosmetics & Lifestyle Essentials',
-              email: bootstrap.settings.email || 'buyclicks2020@gmail.com',
-              bankDetails: {
-                ...(INITIAL_SETTINGS.bankDetails || {}),
-                ...(prev.bankDetails || {}),
-                ...(bootstrap.settings.bankDetails || {}),
-                accountName: 'HAVEITALL (Pvt) Ltd'
-              }
-            }));
-          }
-          if (isMounted) setLoading(false);
-          return;
+          if (bannerRes.status === 'fulfilled' && Array.isArray(bannerRes.value)) setBanners(bannerRes.value);
+          if (msgRes.status === 'fulfilled' && Array.isArray(msgRes.value)) setMessages(msgRes.value);
+          if (setRes.status === 'fulfilled' && setRes.value) applyServerSettings(setRes.value);
+          if (venRes.status === 'fulfilled' && Array.isArray(venRes.value)) setVendors(venRes.value);
+          if (dropRes.status === 'fulfilled' && Array.isArray(dropRes.value)) setDropshippers(dropRes.value);
+          if (revRes.status === 'fulfilled' && Array.isArray(revRes.value)) setReviews(revRes.value);
         }
-
-        const health = await api.checkHealth().catch(() => null);
-        if (health?.status === 'ok' && isMounted) {
-          setBackendConnected(true);
-
-          const [
-            prodRes,
-            catRes,
-            brandRes,
-            orderRes,
-            bannerRes,
-            msgRes,
-            setRes,
-            venRes,
-            dropRes,
-            revRes
-          ] = await Promise.allSettled([
-            api.getProducts(),
-            api.getCategories(),
-            api.getBrands(),
-            api.getOrders(),
-            api.getBanners(),
-            api.getMessages(),
-            api.getSettings(),
-            api.getVendors(),
-            api.getDropshippers(),
-            api.getReviews()
-          ]);
-
-          if (isMounted) {
-            if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value)) {
-              setProducts(prodRes.value);
-            }
-            if (catRes.status === 'fulfilled' && Array.isArray(catRes.value)) {
-              setCategories(catRes.value);
-            }
-            if (brandRes.status === 'fulfilled' && Array.isArray(brandRes.value)) {
-              setBrands(brandRes.value);
-            }
-            if (orderRes.status === 'fulfilled' && Array.isArray(orderRes.value)) {
-              const sortedOrders = [...orderRes.value].sort((a, b) => {
-                const dateA = new Date(a.createdAt || a.date || 0).getTime();
-                const dateB = new Date(b.createdAt || b.date || 0).getTime();
-                return dateB - dateA;
-              });
-              setOrders(sortedOrders);
-            }
-            if (bannerRes.status === 'fulfilled' && Array.isArray(bannerRes.value)) {
-              setBanners(bannerRes.value);
-            }
-            if (msgRes.status === 'fulfilled' && Array.isArray(msgRes.value) && msgRes.value.length > 0) {
-              setMessages(msgRes.value);
-            }
-            if (setRes.status === 'fulfilled' && setRes.value) {
-              setSettings(prev => ({
-                ...INITIAL_SETTINGS,
-                ...prev,
-                ...setRes.value,
-                name: 'HAVEITALL',
-                storeName: 'HAVEITALL',
-                tagline: '100% Authentic Skincare, Cosmetics & Lifestyle Essentials',
-                email: setRes.value?.email || 'buyclicks2020@gmail.com',
-                bankDetails: {
-                  ...(INITIAL_SETTINGS.bankDetails || {}),
-                  ...(prev.bankDetails || {}),
-                  ...(setRes.value?.bankDetails || {}),
-                  accountName: 'HAVEITALL (Pvt) Ltd'
-                }
-              }));
-            }
-            if (venRes.status === 'fulfilled' && Array.isArray(venRes.value) && venRes.value.length > 0) {
-              setVendors(venRes.value);
-            }
-            if (dropRes.status === 'fulfilled' && Array.isArray(dropRes.value) && dropRes.value.length > 0) {
-              setDropshippers(dropRes.value);
-            }
-            if (revRes.status === 'fulfilled' && Array.isArray(revRes.value) && revRes.value.length > 0) {
-              setReviews(revRes.value);
-            }
-          }
-        }
-      } catch (err) {
-        if (isMounted) setBackendConnected(false);
-      } finally {
-        if (isMounted) setLoading(false);
+        return true;
       }
-    };
+      if (isMountedRef.current) setBackendConnected(false);
+      return false;
+    } catch (err) {
+      if (isMountedRef.current) setBackendConnected(false);
+      return false;
+    } finally {
+      if (isMountedRef.current && !silent) setLoading(false);
+    }
+  }, [applyServerSettings]);
 
-    syncFromAtlas();
-    return () => { isMounted = false; };
-  }, []);
+  // Initial sync on load
+  useEffect(() => {
+    refreshStoreData();
+  }, [refreshStoreData]);
 
   // Sync to localStorage safely (with base64 stripping for mobile quota protection)
   useEffect(() => {
@@ -616,57 +587,73 @@ export const StoreProvider = ({ children }) => {
   };
 
   // Waybill barcode sticker sequence controls
-  const updateWaybillSettings = (newSettings) => {
-    setWaybillSettings(prev => {
-      const updated = {
-        ...prev,
-        ...newSettings,
-        startNumber: Number(newSettings.startNumber ?? prev.startNumber),
-        endNumber: Number(newSettings.endNumber ?? prev.endNumber),
-        currentNumber: Number(newSettings.currentNumber ?? prev.currentNumber),
-        autoIncrement: newSettings.autoIncrement ?? prev.autoIncrement
-      };
-      safeStorageSet('haveitall_waybill_settings', updated);
-      return updated;
-    });
-    showToast('Waybill sticker sequence saved successfully!');
+  const updateWaybillSettings = async (newSettings) => {
+    const updated = {
+      ...waybillSettings,
+      ...newSettings,
+      startNumber: Number(newSettings.startNumber ?? waybillSettings.startNumber),
+      endNumber: Number(newSettings.endNumber ?? waybillSettings.endNumber),
+      currentNumber: Number(newSettings.currentNumber ?? waybillSettings.currentNumber),
+      autoIncrement: newSettings.autoIncrement ?? waybillSettings.autoIncrement
+    };
+    setWaybillSettings(updated);
+    safeStorageSet('haveitall_waybill_settings', updated);
+    try {
+      await api.updateSettings({ waybillSettings: updated });
+      showToast('Waybill sticker sequence saved to MongoDB Atlas!', 'success');
+    } catch (err) {
+      showToast(`Waybill saved locally, DB sync failed: ${err.message}`, 'error');
+    }
   };
 
-  const incrementWaybillNumber = (step = 1) => {
-    setWaybillSettings(prev => {
-      const nextNum = (Number(prev.currentNumber) || 18666233) + step;
-      const updated = { ...prev, currentNumber: nextNum };
-      safeStorageSet('haveitall_waybill_settings', updated);
-      return updated;
-    });
-    showToast(`Waybill counter incremented by +${step}`);
+  const incrementWaybillNumber = async (step = 1) => {
+    const nextNum = (Number(waybillSettings.currentNumber) || 18666233) + step;
+    const updated = { ...waybillSettings, currentNumber: nextNum };
+    setWaybillSettings(updated);
+    safeStorageSet('haveitall_waybill_settings', updated);
+    try {
+      await api.updateSettings({ waybillSettings: updated });
+      showToast(`Waybill counter incremented by +${step} in MongoDB Atlas!`, 'success');
+    } catch (err) {
+      showToast(`Counter incremented locally, DB sync failed: ${err.message}`, 'error');
+    }
   };
 
-  const assignWaybillToOrder = (orderId, newWaybill) => {
+  const assignWaybillToOrder = async (orderId, newWaybill) => {
     const cleanNum = String(newWaybill).trim();
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, waybillNumber: cleanNum, trackingNumber: cleanNum } : o));
-    api.updateOrder(orderId, { waybillNumber: cleanNum, trackingNumber: cleanNum }).catch(() => {});
-    showToast(`Assigned Waybill #${cleanNum} to Order ${orderId}`);
+    try {
+      await api.updateOrder(orderId, { waybillNumber: cleanNum, trackingNumber: cleanNum });
+      showToast(`Assigned Waybill #${cleanNum} to Order ${orderId} in MongoDB Atlas!`, 'success');
+    } catch (err) {
+      showToast(`Failed to assign waybill in database: ${err.message}`, 'error');
+    }
   };
 
-  const syncUnassignedOrdersWithWaybills = () => {
+  const syncUnassignedOrdersWithWaybills = async () => {
     let nextNum = Number(waybillSettings.currentNumber) || 18666233;
-    let count = 0;
+    const updates = [];
     setOrders(prev => prev.map(o => {
       const isPureNumeric = o.waybillNumber && /^\d{7,8}$/.test(o.waybillNumber);
       if (!isPureNumeric) {
         const assigned = String(nextNum++);
-        count++;
-        api.updateOrder(o.id, { waybillNumber: assigned, trackingNumber: assigned }).catch(() => {});
+        updates.push({ id: o.id, waybillNumber: assigned });
         return { ...o, waybillNumber: assigned, trackingNumber: assigned };
       }
       return o;
     }));
-    setWaybillSettings(prev => ({
-      ...prev,
-      currentNumber: nextNum
-    }));
-    showToast(`Assigned sequential waybill numbers to ${count} orders!`);
+    const updatedSettings = { ...waybillSettings, currentNumber: nextNum };
+    setWaybillSettings(updatedSettings);
+    safeStorageSet('haveitall_waybill_settings', updatedSettings);
+    try {
+      await Promise.all([
+        ...updates.map(u => api.updateOrder(u.id, { waybillNumber: u.waybillNumber, trackingNumber: u.waybillNumber })),
+        api.updateSettings({ waybillSettings: updatedSettings })
+      ]);
+      showToast(`Assigned sequential waybill numbers to ${updates.length} orders in MongoDB Atlas!`, 'success');
+    } catch (err) {
+      showToast(`Some waybill updates failed to sync with database: ${err.message}`, 'error');
+    }
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
@@ -676,7 +663,7 @@ export const StoreProvider = ({ children }) => {
       showToast(`Order #${orderId} updated to "${newStatus}" in MongoDB Atlas!`, 'success');
     } catch (err) {
       console.warn('Atlas order status sync:', err.message);
-      showToast(`Order ${orderId} updated to ${newStatus}`);
+      showToast(`Database update failed: ${err.message}`, 'error');
     }
   };
 
@@ -707,7 +694,7 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
-  const refreshOrders = async () => {
+  const refreshOrders = useCallback(async () => {
     try {
       const data = await api.getOrders();
       if (Array.isArray(data)) {
@@ -724,7 +711,7 @@ export const StoreProvider = ({ children }) => {
       console.warn('Failed to refresh orders:', err);
     }
     return null;
-  };
+  }, []);
 
   const requestFardarPickup = async (orderId, parcelWeight = '1', parcelDescription = '', options = {}) => {
     try {
@@ -828,34 +815,49 @@ export const StoreProvider = ({ children }) => {
     showToast('Logged out of Vendor Portal', 'info');
   };
 
-  const updateVendor = (id, updates) => {
+  const updateVendor = async (id, updates) => {
     setVendors(prev => prev.map(v => v.id === id ? { ...v, ...updates } : v));
     if (currentVendor?.id === id) {
       setCurrentVendor(prev => ({ ...prev, ...updates }));
     }
-    api.updateVendor(id, updates).catch(err => console.warn('Atlas vendor update sync:', err.message));
-    showToast('Vendor profile updated');
+    try {
+      await api.updateVendor(id, updates);
+      showToast('Vendor profile saved to MongoDB Atlas!', 'success');
+    } catch (err) {
+      console.warn('Atlas vendor update sync:', err.message);
+      showToast(`Failed to update vendor in database: ${err.message}`, 'error');
+    }
   };
 
-  const approveVendor = (id) => {
+  const approveVendor = async (id) => {
     setVendors(prev => prev.map(v => v.id === id ? { ...v, status: 'Active' } : v));
     if (currentVendor?.id === id) {
       setCurrentVendor(prev => ({ ...prev, status: 'Active' }));
     }
-    api.updateVendor(id, { status: 'Active' }).catch(err => console.warn('Atlas vendor approve sync:', err.message));
-    showToast('Vendor approved and activated!', 'success');
+    try {
+      await api.updateVendor(id, { status: 'Active' });
+      showToast('Vendor approved and saved to MongoDB Atlas!', 'success');
+    } catch (err) {
+      console.warn('Atlas vendor approve sync:', err.message);
+      showToast(`Failed to approve vendor in database: ${err.message}`, 'error');
+    }
   };
 
-  const rejectVendor = (id) => {
+  const rejectVendor = async (id) => {
     setVendors(prev => prev.map(v => v.id === id ? { ...v, status: 'Rejected' } : v));
     if (currentVendor?.id === id) {
       setCurrentVendor(null);
     }
-    api.updateVendor(id, { status: 'Rejected' }).catch(err => console.warn('Atlas vendor reject sync:', err.message));
-    showToast('Vendor application rejected', 'warning');
+    try {
+      await api.updateVendor(id, { status: 'Rejected' });
+      showToast('Vendor application rejected in MongoDB Atlas', 'warning');
+    } catch (err) {
+      console.warn('Atlas vendor reject sync:', err.message);
+      showToast(`Failed to reject vendor in database: ${err.message}`, 'error');
+    }
   };
 
-  const suspendVendor = (id, newStatus = null) => {
+  const suspendVendor = async (id, newStatus = null) => {
     const v = vendors.find(x => x.id === id);
     if (!v) return;
     const targetStatus = newStatus || (v.status === 'Suspended' ? 'Active' : 'Suspended');
@@ -867,8 +869,13 @@ export const StoreProvider = ({ children }) => {
         setCurrentVendor(prev => ({ ...prev, status: targetStatus }));
       }
     }
-    api.updateVendor(id, { status: targetStatus }).catch(err => console.warn('Atlas vendor status sync:', err.message));
-    showToast(targetStatus === 'Suspended' ? 'Vendor account suspended' : 'Vendor account reactivated', 'warning');
+    try {
+      await api.updateVendor(id, { status: targetStatus });
+      showToast(targetStatus === 'Suspended' ? 'Vendor account suspended in MongoDB Atlas' : 'Vendor account reactivated in MongoDB Atlas', 'warning');
+    } catch (err) {
+      console.warn('Atlas vendor status sync:', err.message);
+      showToast(`Failed to update vendor status in database: ${err.message}`, 'error');
+    }
   };
 
   const deleteVendor = async (id) => {
@@ -927,34 +934,49 @@ export const StoreProvider = ({ children }) => {
     showToast('Logged out of Dropshipper Portal', 'info');
   };
 
-  const updateDropshipper = (id, updates) => {
+  const updateDropshipper = async (id, updates) => {
     setDropshippers(prev => prev.map(d => d.id === id ? { ...d, ...updates } : d));
     if (currentDropshipper?.id === id) {
       setCurrentDropshipper(prev => ({ ...prev, ...updates }));
     }
-    api.updateDropshipper(id, updates).catch(err => console.warn('Atlas dropshipper update sync:', err.message));
-    showToast('Dropshipper profile updated');
+    try {
+      await api.updateDropshipper(id, updates);
+      showToast('Dropshipper profile saved to MongoDB Atlas!', 'success');
+    } catch (err) {
+      console.warn('Atlas dropshipper update sync:', err.message);
+      showToast(`Failed to update dropshipper in database: ${err.message}`, 'error');
+    }
   };
 
-  const approveDropshipper = (id) => {
+  const approveDropshipper = async (id) => {
     setDropshippers(prev => prev.map(d => d.id === id ? { ...d, status: 'Active' } : d));
     if (currentDropshipper?.id === id) {
       setCurrentDropshipper(prev => ({ ...prev, status: 'Active' }));
     }
-    api.updateDropshipper(id, { status: 'Active' }).catch(err => console.warn('Atlas dropshipper approve sync:', err.message));
-    showToast('Dropshipper approved and activated!', 'success');
+    try {
+      await api.updateDropshipper(id, { status: 'Active' });
+      showToast('Dropshipper approved and saved to MongoDB Atlas!', 'success');
+    } catch (err) {
+      console.warn('Atlas dropshipper approve sync:', err.message);
+      showToast(`Failed to approve dropshipper in database: ${err.message}`, 'error');
+    }
   };
 
-  const rejectDropshipper = (id) => {
+  const rejectDropshipper = async (id) => {
     setDropshippers(prev => prev.map(d => d.id === id ? { ...d, status: 'Rejected' } : d));
     if (currentDropshipper?.id === id) {
       setCurrentDropshipper(null);
     }
-    api.updateDropshipper(id, { status: 'Rejected' }).catch(err => console.warn('Atlas dropshipper reject sync:', err.message));
-    showToast('Dropshipper application rejected', 'warning');
+    try {
+      await api.updateDropshipper(id, { status: 'Rejected' });
+      showToast('Dropshipper application rejected in MongoDB Atlas', 'warning');
+    } catch (err) {
+      console.warn('Atlas dropshipper reject sync:', err.message);
+      showToast(`Failed to reject dropshipper in database: ${err.message}`, 'error');
+    }
   };
 
-  const suspendDropshipper = (id, newStatus = null) => {
+  const suspendDropshipper = async (id, newStatus = null) => {
     const d = dropshippers.find(x => x.id === id);
     if (!d) return;
     const targetStatus = newStatus || (d.status === 'Suspended' ? 'Active' : 'Suspended');
@@ -966,8 +988,13 @@ export const StoreProvider = ({ children }) => {
         setCurrentDropshipper(prev => ({ ...prev, status: targetStatus }));
       }
     }
-    api.updateDropshipper(id, { status: targetStatus }).catch(err => console.warn('Atlas dropshipper status sync:', err.message));
-    showToast(targetStatus === 'Suspended' ? 'Dropshipper account suspended' : 'Dropshipper account reactivated', 'warning');
+    try {
+      await api.updateDropshipper(id, { status: targetStatus });
+      showToast(targetStatus === 'Suspended' ? 'Dropshipper account suspended in MongoDB Atlas' : 'Dropshipper account reactivated in MongoDB Atlas', 'warning');
+    } catch (err) {
+      console.warn('Atlas dropshipper status sync:', err.message);
+      showToast(`Failed to update dropshipper status in database: ${err.message}`, 'error');
+    }
   };
 
   const deleteDropshipper = async (id) => {
@@ -1298,30 +1325,52 @@ export const StoreProvider = ({ children }) => {
   };
 
   // Brand management for Admin
-  const addBrand = (newBrand) => {
+  const addBrand = async (newBrand) => {
     const brand = {
       ...newBrand,
-      id: `brand-${Date.now()}`
+      id: newBrand?.id || `brand-${Date.now()}`
     };
     setBrands(prev => [brand, ...prev]);
-    api.createBrand(brand).catch(err => console.warn('Atlas brand sync:', err.message));
-    showToast(`Brand "${brand.name}" added successfully!`);
-    return brand;
+    try {
+      const saved = await api.createBrand(brand);
+      if (saved && (saved.id || saved._id)) {
+        setBrands(prev => prev.map(b => b.id === brand.id ? { ...b, ...saved } : b));
+      }
+      showToast(`Brand "${brand.name}" saved to MongoDB Atlas!`, 'success');
+      return saved || brand;
+    } catch (err) {
+      console.warn('Atlas brand sync:', err.message);
+      showToast(`Failed to save brand to database: ${err.message}`, 'error');
+      return brand;
+    }
   };
 
-  const updateBrand = (id, updatedFields) => {
+  const updateBrand = async (id, updatedFields) => {
     setBrands(prev => prev.map(b => b.id === id ? { ...b, ...updatedFields } : b));
-    api.updateBrand(id, updatedFields).catch(err => console.warn('Atlas brand update sync:', err.message));
-    showToast('Brand updated successfully!');
+    try {
+      const saved = await api.updateBrand(id, updatedFields);
+      if (saved && (saved.id || saved._id)) {
+        setBrands(prev => prev.map(b => b.id === id ? { ...b, ...saved } : b));
+      }
+      showToast('Brand updated in MongoDB Atlas!', 'success');
+    } catch (err) {
+      console.warn('Atlas brand update sync:', err.message);
+      showToast(`Failed to update brand in database: ${err.message}`, 'error');
+    }
   };
 
-  const deleteBrand = (id) => {
+  const deleteBrand = async (id) => {
     setBrands(prev => prev.filter(b => b.id !== id));
-    api.deleteBrand(id).catch(err => console.warn('Atlas brand delete sync:', err.message));
-    showToast('Brand removed', 'info');
+    try {
+      await api.deleteBrand(id);
+      showToast('Brand removed from MongoDB Atlas', 'info');
+    } catch (err) {
+      console.warn('Atlas brand delete sync:', err.message);
+      showToast(`Failed to delete brand from database: ${err.message}`, 'error');
+    }
   };
 
-  const bulkAddBrands = (newBrandsList, replaceExisting = false) => {
+  const bulkAddBrands = async (newBrandsList, replaceExisting = false) => {
     if (!Array.isArray(newBrandsList) || newBrandsList.length === 0) {
       showToast('No valid brands found to import', 'error');
       return 0;
@@ -1380,13 +1429,17 @@ export const StoreProvider = ({ children }) => {
 
     if (replaceExisting) {
       setBrands(formatted);
-      showToast(`Replaced all brands with ${formatted.length} imported brands!`);
     } else {
       setBrands(prev => [...formatted, ...prev]);
-      showToast(`Successfully imported ${formatted.length} brands in bulk!`);
     }
 
-    api.bulkCreateBrands(formatted, replaceExisting).catch(err => console.warn('Atlas bulk brands sync:', err.message));
+    try {
+      await api.bulkCreateBrands(formatted, replaceExisting);
+      showToast(`Successfully synced ${formatted.length} brands with MongoDB Atlas!`, 'success');
+    } catch (err) {
+      console.warn('Atlas bulk brands sync:', err.message);
+      showToast(`Failed to bulk sync brands to database: ${err.message}`, 'error');
+    }
     return formatted.length;
   };
 
@@ -1401,18 +1454,22 @@ export const StoreProvider = ({ children }) => {
       pages: Array.isArray(newBanner?.pages) && newBanner.pages.length > 0 ? newBanner.pages : ['Home'],
       ...newBanner,
       title: cleanTitle,
-      id: newBanner?.id || `banner-${Date.now()}`
+      id: newBanner?.id || `banner-${Date.now()}`,
+      sortOrder: typeof newBanner?.sortOrder === 'number' ? newBanner.sortOrder : 0
     };
     if (!Array.isArray(banner.pages) || banner.pages.length === 0) {
       banner.pages = ['Home'];
     }
     setBanners(prev => [banner, ...prev]);
     try {
-      await api.createBanner(banner);
-      showToast('Scroll image added & saved to MongoDB Atlas!');
+      const saved = await api.createBanner(banner);
+      if (saved && (saved.id || saved._id)) {
+        setBanners(prev => prev.map(b => b.id === banner.id ? { ...b, ...saved } : b));
+      }
+      showToast('Scroll image added & saved to MongoDB Atlas!', 'success');
     } catch (err) {
       console.warn('Atlas banner sync:', err.message);
-      showToast('Scroll image added to landing page!');
+      showToast(`Failed to save scroll image to database: ${err.message}`, 'error');
     }
     return banner;
   };
@@ -1428,19 +1485,37 @@ export const StoreProvider = ({ children }) => {
       title: b.title || `Scroll Image #${index + 1}`,
       link: b.link || '/shop',
       pages: Array.isArray(b.pages) && b.pages.length > 0 ? b.pages : ['Home'],
-      image: b.image || '/images/placeholder-banner.webp'
+      image: b.image || '/images/placeholder-banner.webp',
+      sortOrder: typeof b.sortOrder === 'number' ? b.sortOrder : index
     }));
 
     if (replaceExisting) {
       setBanners(formatted);
-      showToast(`Replaced landing page scroll with ${formatted.length} images!`);
     } else {
       setBanners(prev => [...prev, ...formatted]);
-      showToast(`Successfully added ${formatted.length} scroll images in bulk!`);
     }
 
-    api.bulkCreateBanners(formatted, replaceExisting).catch(err => console.warn('Atlas bulk banners sync:', err.message));
+    try {
+      await api.bulkCreateBanners(formatted, replaceExisting);
+      showToast(`Successfully saved ${formatted.length} scroll images to MongoDB Atlas!`, 'success');
+    } catch (err) {
+      console.warn('Atlas bulk banners sync:', err.message);
+      showToast(`Failed to save scroll images to database: ${err.message}`, 'error');
+    }
     return formatted.length;
+  };
+
+  const reorderBanners = async (orderedBanners) => {
+    if (!Array.isArray(orderedBanners)) return;
+    const withOrder = orderedBanners.map((b, idx) => ({ ...b, sortOrder: idx }));
+    setBanners(withOrder);
+    try {
+      await api.reorderBanners(withOrder.map(b => b.id || b._id));
+      showToast('Banner order saved to MongoDB Atlas!', 'success');
+    } catch (err) {
+      console.warn('Atlas banner reorder sync:', err.message);
+      showToast(`Failed to save banner order to database: ${err.message}`, 'error');
+    }
   };
 
   const updateBanner = async (id, updatedFields) => {
@@ -1451,10 +1526,10 @@ export const StoreProvider = ({ children }) => {
     setBanners(prev => prev.map(b => b.id === id ? { ...b, ...cleanFields } : b));
     try {
       await api.updateBanner(id, cleanFields);
-      showToast('Scroll image updated in MongoDB Atlas!');
+      showToast('Scroll image updated in MongoDB Atlas!', 'success');
     } catch (err) {
       console.warn('Atlas banner update sync:', err.message);
-      showToast('Scroll image updated!');
+      showToast(`Failed to update scroll image in database: ${err.message}`, 'error');
     }
   };
 
@@ -1465,14 +1540,20 @@ export const StoreProvider = ({ children }) => {
       showToast('Scroll image removed from MongoDB Atlas', 'info');
     } catch (err) {
       console.warn('Atlas banner delete sync:', err.message);
-      showToast('Scroll image removed', 'info');
+      showToast(`Failed to delete scroll image from database: ${err.message}`, 'error');
     }
   };
 
   const updateSliderSettings = async (newSettings) => {
-    setSliderSettings(prev => ({ ...prev, ...newSettings }));
-    api.updateSettings({ sliderSettings: newSettings }).catch(() => {});
-    showToast('Slider timing settings saved!');
+    const merged = { ...sliderSettings, ...newSettings };
+    setSliderSettings(merged);
+    try {
+      await api.updateSettings({ sliderSettings: merged });
+      showToast('Slider timing settings saved to MongoDB Atlas!', 'success');
+    } catch (err) {
+      console.warn('Atlas slider settings sync:', err.message);
+      showToast(`Failed to save slider settings to database: ${err.message}`, 'error');
+    }
   };
 
   // Category Management for Admin
@@ -1488,7 +1569,7 @@ export const StoreProvider = ({ children }) => {
       showToast(`Category "${cat.name}" saved to MongoDB Atlas!`, 'success');
     } catch (err) {
       console.warn('Atlas category sync:', err.message);
-      showToast(`Category "${cat.name}" added!`, 'success');
+      showToast(`Failed to save category to database: ${err.message}`, 'error');
     }
     return cat;
   };
@@ -1500,7 +1581,7 @@ export const StoreProvider = ({ children }) => {
       showToast('Category updated in MongoDB Atlas!', 'success');
     } catch (err) {
       console.warn('Atlas category update sync:', err.message);
-      showToast('Category updated successfully!');
+      showToast(`Failed to update category in database: ${err.message}`, 'error');
     }
   };
 
@@ -1511,7 +1592,7 @@ export const StoreProvider = ({ children }) => {
       showToast('Category removed from MongoDB Atlas', 'info');
     } catch (err) {
       console.warn('Atlas category delete sync:', err.message);
-      showToast('Category removed', 'info');
+      showToast(`Failed to delete category from database: ${err.message}`, 'error');
     }
   };
 
@@ -1531,13 +1612,17 @@ export const StoreProvider = ({ children }) => {
 
     if (replaceExisting) {
       setCategories(formatted);
-      showToast(`Replaced categories with ${formatted.length} imported categories!`);
     } else {
       setCategories(prev => [...prev, ...formatted]);
-      showToast(`Successfully added ${formatted.length} categories in bulk!`);
     }
 
-    api.bulkCreateCategories(formatted, replaceExisting).catch(err => console.warn('Atlas bulk categories sync:', err.message));
+    try {
+      await api.bulkCreateCategories(formatted, replaceExisting);
+      showToast(`Successfully saved ${formatted.length} categories to MongoDB Atlas!`, 'success');
+    } catch (err) {
+      console.warn('Atlas bulk categories sync:', err.message);
+      showToast(`Failed to save categories to database: ${err.message}`, 'error');
+    }
     return formatted.length;
   };
 
@@ -1570,11 +1655,16 @@ export const StoreProvider = ({ children }) => {
   const updateSettings = async (newSettings) => {
     setSettings(prev => ({ ...prev, ...newSettings }));
     try {
-      await api.updateSettings(newSettings);
+      const saved = await api.updateSettings(newSettings);
+      if (saved && typeof saved === 'object') {
+        applyServerSettings(saved);
+      }
       showToast('Store settings saved to MongoDB Atlas!', 'success');
+      return { success: true };
     } catch (err) {
       console.warn('Atlas settings sync:', err.message);
-      showToast('Store settings updated!');
+      showToast(`Failed to save settings to database: ${err.message}`, 'error');
+      return { success: false, error: err.message };
     }
   };
 
@@ -1654,6 +1744,7 @@ export const StoreProvider = ({ children }) => {
         cart,
         wishlist,
         backendConnected,
+        refreshStoreData,
         isSearchOpen,
         isCartOpen,
         toast,
@@ -1686,6 +1777,7 @@ export const StoreProvider = ({ children }) => {
         updateBanner,
         deleteBanner,
         bulkAddBanners,
+        reorderBanners,
         sliderSettings,
         setSliderSettings,
         updateSliderSettings,

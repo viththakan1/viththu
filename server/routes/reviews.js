@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Review } from '../models/Review.js';
 
 const router = express.Router();
@@ -39,7 +40,10 @@ router.post('/', async (req, res) => {
 // DELETE review
 router.delete('/:id', async (req, res) => {
   try {
-    const review = await Review.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const review = await Review.findOneAndDelete(idQuery);
     if (!review) return res.status(404).json({ error: 'Review not found' });
     res.json({ message: 'Review deleted successfully', id: req.params.id });
   } catch (err) {

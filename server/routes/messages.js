@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Message } from '../models/Message.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 import { contactLimiter } from '../utils/rateLimiter.js';
@@ -43,8 +44,11 @@ router.post('/', contactLimiter, async (req, res) => {
 // Mark message as read (Admin only)
 router.put('/:id/read', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
     const message = await Message.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: { read: true } },
       { new: true }
     );
@@ -59,7 +63,10 @@ router.put('/:id/read', authenticate, requireRole('admin', 'superadmin'), async 
 // Delete message (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const msg = await Message.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const msg = await Message.findOneAndDelete(idQuery);
     if (!msg) return res.status(404).json({ error: 'Message not found' });
     console.log(`✅ Message ${req.params.id} deleted from MongoDB Atlas!`);
     res.json({ message: 'Message deleted successfully', id: req.params.id });

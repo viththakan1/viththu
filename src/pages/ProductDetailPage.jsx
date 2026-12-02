@@ -115,22 +115,22 @@ export const ProductDetailPage = () => {
       return;
     }
 
-    // 1. Check window.__INITIAL_DATA__?.product
-    if (typeof window !== 'undefined' && window.__INITIAL_DATA__?.type === 'product' && window.__INITIAL_DATA__?.product) {
-      const ssrProduct = window.__INITIAL_DATA__.product;
-      if (matchesProductSlugOrIdentifier(ssrProduct, rawParam)) {
-        setCurrentProduct(ssrProduct);
+    // 1. Check live StoreContext products first so recent database updates override SSR snapshot
+    if (Array.isArray(products) && products.length > 0) {
+      const found = products.find(p => matchesProductSlugOrIdentifier(p, rawParam));
+      if (found) {
+        setCurrentProduct(found);
         setIsFetchingProduct(false);
         setHasFetchFailed(false);
         return;
       }
     }
 
-    // 2. Check StoreContext products
-    if (Array.isArray(products) && products.length > 0) {
-      const found = products.find(p => matchesProductSlugOrIdentifier(p, rawParam));
-      if (found) {
-        setCurrentProduct(found);
+    // 2. Fallback to window.__INITIAL_DATA__?.product during initial SSR hydration
+    if (typeof window !== 'undefined' && window.__INITIAL_DATA__?.type === 'product' && window.__INITIAL_DATA__?.product) {
+      const ssrProduct = window.__INITIAL_DATA__.product;
+      if (matchesProductSlugOrIdentifier(ssrProduct, rawParam)) {
+        setCurrentProduct(ssrProduct);
         setIsFetchingProduct(false);
         setHasFetchFailed(false);
         return;

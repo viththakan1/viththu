@@ -11,7 +11,7 @@ const router = express.Router();
 // GET all products
 router.get('/', async (req, res) => {
   try {
-    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const { category, brand, search, featured, inStock } = req.query;
     const query = {};
 
@@ -68,7 +68,7 @@ router.get('/', async (req, res) => {
 // GET single product by slug or id (with backward-compatible fallback)
 router.get('/:identifier', async (req, res) => {
   try {
-    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const rawParam = decodeURIComponent(req.params.identifier).trim();
     const cleanSlug = toSlug(rawParam);
 
@@ -277,8 +277,12 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin', 'vendor'), a
     if (data.formulation && !data.fabric) data.fabric = data.formulation;
     if (data.fabric && !data.formulation) data.formulation = data.fabric;
 
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
     const product = await Product.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: data },
       { new: true, runValidators: true }
     );
@@ -293,7 +297,10 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin', 'vendor'), a
 // DELETE product (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const product = await Product.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const product = await Product.findOneAndDelete(idQuery);
     if (!product) return res.status(404).json({ error: 'Product not found' });
     console.log(`✅ Product ID ${req.params.id} deleted from MongoDB Atlas!`);
     res.json({ message: 'Product deleted successfully', id: req.params.id });

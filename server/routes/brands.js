@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Brand } from '../models/Brand.js';
 import { Product } from '../models/Product.js';
 import { toSlug, createSlug } from '../utils/slug.js';
@@ -10,7 +11,7 @@ const normalizeString = (str = '') => String(str || '').toLowerCase().trim().rep
 
 router.get('/', async (req, res) => {
   try {
-    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const brands = await Brand.find().sort({ createdAt: 1 }).lean();
     res.json(brands);
   } catch (err) {
@@ -21,7 +22,7 @@ router.get('/', async (req, res) => {
 // GET brand by slug or id, returning brand details & matched products
 router.get('/:brandSlug', async (req, res) => {
   try {
-    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const rawParam = decodeURIComponent(req.params.brandSlug).trim();
     const cleanBrandSlug = toSlug(rawParam);
     const normParam = normalizeString(rawParam);
@@ -151,8 +152,12 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req,
     const data = { ...req.body };
     delete data._id;
 
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
     const brand = await Brand.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: data },
       { new: true, runValidators: true }
     );
@@ -167,7 +172,10 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req,
 // DELETE brand (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const brand = await Brand.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const brand = await Brand.findOneAndDelete(idQuery);
     if (!brand) return res.status(404).json({ error: 'Brand not found' });
     console.log(`✅ Brand ID ${req.params.id} deleted from MongoDB Atlas!`);
     res.json({ message: 'Brand deleted successfully', id: req.params.id });

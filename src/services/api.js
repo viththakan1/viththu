@@ -24,6 +24,7 @@ const request = async (endpoint, options = {}) => {
   };
 
   const config = {
+    cache: 'no-store',
     ...options,
     headers,
   };
@@ -83,6 +84,7 @@ export const api = {
   getBanners: () => request('/banners'),
   createBanner: (data) => request('/banners', { method: 'POST', body: JSON.stringify(data) }),
   bulkCreateBanners: (banners, replaceExisting = false) => request('/banners/bulk', { method: 'POST', body: JSON.stringify({ banners, replaceExisting }) }),
+  reorderBanners: (orderedIds) => request('/banners/reorder', { method: 'PUT', body: JSON.stringify({ orderedIds }) }),
   updateBanner: (id, data) => request(`/banners/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteBanner: (id) => request(`/banners/${id}`, { method: 'DELETE' }),
 

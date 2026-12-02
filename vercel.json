@@ -105,16 +105,16 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, s-maxage=300, stale-while-revalidate=600"
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     },
     {
-      "source": "/api/(products|brands|categories|bootstrap)(.*)",
+      "source": "/api/((?!image-proxy).*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, s-maxage=300, stale-while-revalidate=600"
+          "value": "no-store, no-cache, must-revalidate, proxy-revalidate"
         }
       ]
     },

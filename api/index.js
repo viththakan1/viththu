@@ -137,14 +137,16 @@ app.get(['/api/bootstrap', '/bootstrap'], optionalAuth, async (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const isAdmin = req.user && ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
 
-    const [products, categories, brands, banners, settings, reviews] = await Promise.all([
+    const [products, categories, brands, banners, mainSettings, fallbackSettings, reviews] = await Promise.all([
       Product.find().lean().catch(() => []),
       Category.find().lean().catch(() => []),
       Brand.find().lean().catch(() => []),
-      Banner.find().lean().catch(() => []),
+      Banner.find().sort({ sortOrder: 1, createdAt: 1 }).lean().catch(() => []),
+      Setting.findOne({ key: 'main_settings' }).lean().catch(() => null),
       Setting.findOne().lean().catch(() => null),
       Review.find().lean().catch(() => [])
     ]);
+    const settings = mainSettings || fallbackSettings || null;
 
     let vendors = [];
     let dropshippers = [];
@@ -296,7 +298,7 @@ app.get(['/', '/shop', '/cosmetics', '/appliances', '/fashion', '/brands', '/ord
       return res.redirect(result.status || 301, result.redirect);
     }
     if (result.html) {
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       return res.status(result.status || 200).send(result.html);
     }
   } catch (err) {

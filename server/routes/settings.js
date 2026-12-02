@@ -6,8 +6,11 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   try {
-    res.set('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     let settings = await Setting.findOne({ key: 'main_settings' }).lean();
+    if (!settings) {
+      settings = await Setting.findOne().lean();
+    }
     if (!settings) {
       settings = await Setting.create({ key: 'main_settings' });
     }

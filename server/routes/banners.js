@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Banner } from '../models/Banner.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 
@@ -6,8 +7,8 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   try {
-    res.set('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
-    const banners = await Banner.find().sort({ createdAt: 1 }).lean();
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    const banners = await Banner.find().sort({ sortOrder: 1, createdAt: 1 }).lean();
     res.json(banners);
   } catch (err) {
     res.status(500).json({ error: 'Failed to retrieve banners' });
@@ -54,6 +55,7 @@ router.post('/bulk', authenticate, requireRole('admin', 'superadmin'), async (re
       const doc = {
         ...b,
         id: bId,
+        sortOrder: typeof b.sortOrder === 'number' ? b.sortOrder : idx,
         title: (b.title && String(b.title).trim()) ? String(b.title).trim() : `Scroll Image #${idx + 1}`
       };
       delete doc._id;
@@ -75,14 +77,45 @@ router.post('/bulk', authenticate, requireRole('admin', 'superadmin'), async (re
   }
 });
 
+// REORDER banners (Admin only)
+router.put('/reorder', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({ error: 'orderedIds array is required' });
+    }
+    const operations = orderedIds.map((bId, index) => {
+      const filter = mongoose.Types.ObjectId.isValid(bId)
+        ? { $or: [{ id: String(bId) }, { _id: bId }] }
+        : { id: String(bId) };
+      return {
+        updateOne: {
+          filter,
+          update: { $set: { sortOrder: index } }
+        }
+      };
+    });
+    await Banner.bulkWrite(operations);
+    const updated = await Banner.find().sort({ sortOrder: 1, createdAt: 1 }).lean();
+    res.json(updated);
+  } catch (err) {
+    console.error('❌ Banner reorder error:', err.message);
+    res.status(500).json({ error: 'Failed to reorder banners' });
+  }
+});
+
 // UPDATE banner (Admin only)
 router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
     const data = { ...req.body };
     delete data._id;
 
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
     const banner = await Banner.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: data },
       { new: true, runValidators: true }
     );
@@ -97,7 +130,10 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req,
 // DELETE banner (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const banner = await Banner.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const banner = await Banner.findOneAndDelete(idQuery);
     if (!banner) return res.status(404).json({ error: 'Banner not found' });
     console.log(`✅ Scroll image ID ${req.params.id} deleted from MongoDB Atlas!`);
     res.json({ message: 'Banner deleted successfully', id: req.params.id });

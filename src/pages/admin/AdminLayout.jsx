@@ -16,21 +16,48 @@ import {
   ShieldCheck,
   Bell,
   Building,
-  Truck
+  Truck,
+  RefreshCw
 } from 'lucide-react';
+
+const hasValidAdminToken = () => {
+  try {
+    if (localStorage.getItem('admin-demo-auth') !== 'ok') return false;
+    const token = localStorage.getItem('admin_token') || localStorage.getItem('auth_token');
+    if (!token || !token.includes('.')) return false;
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (payload?.exp && payload.exp * 1000 < Date.now()) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export const AdminLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { messages, orders, settings, vendors, dropshippers, backendConnected, refreshOrders } = useStore();
+  const { messages, orders, settings, vendors, dropshippers, backendConnected, refreshOrders, refreshStoreData } = useStore();
 
-  const isAuth = localStorage.getItem('admin-demo-auth') === 'ok';
+  const isAuth = hasValidAdminToken();
 
   useEffect(() => {
     if (!isAuth) {
+      localStorage.removeItem('admin-demo-auth');
+      localStorage.removeItem('admin-demo-gate');
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('admin_user');
       navigate('/admin/login', { replace: true });
     }
   }, [isAuth, navigate]);
+
+  useEffect(() => {
+    if (isAuth && typeof refreshStoreData === 'function') {
+      refreshStoreData({ silent: true });
+    }
+  }, [isAuth, refreshStoreData]);
 
   // Periodic background check so orders badge remains accurate
   useEffect(() => {
@@ -176,14 +203,20 @@ export const AdminLayout = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            <div className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border ${
-              backendConnected 
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                : 'bg-amber-50 text-amber-700 border-amber-200'
-            }`}>
+            <button
+              type="button"
+              onClick={() => typeof refreshStoreData === 'function' && refreshStoreData({ silent: true })}
+              title="Re-sync all store data from MongoDB Atlas"
+              className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                backendConnected 
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200' 
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
+              }`}
+            >
               <span className={`w-2 h-2 rounded-full ${backendConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
               <span className="font-medium">{backendConnected ? 'MongoDB Atlas Live' : 'Connecting to Atlas...'}</span>
-            </div>
+              <RefreshCw className="w-3 h-3 opacity-70" />
+            </button>
 
             <div className="flex items-center gap-2 text-xs">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />

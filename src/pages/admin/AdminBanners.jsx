@@ -40,6 +40,7 @@ export const AdminBanners = () => {
     addBanner,
     updateBanner,
     deleteBanner,
+    reorderBanners,
     sliderSettings = { interval: 5, transitionDuration: 2 },
     updateSliderSettings,
     bulkAddBanners,
@@ -483,27 +484,31 @@ export const AdminBanners = () => {
   };
 
   const handleMoveUp = (bannerId) => {
-    setBanners(prev => {
-      const actualIndex = prev.findIndex(b => b.id === bannerId);
-      if (actualIndex <= 0) return prev;
-      const copy = [...prev];
-      const temp = copy[actualIndex - 1];
-      copy[actualIndex - 1] = copy[actualIndex];
-      copy[actualIndex] = temp;
-      return copy;
-    });
+    const actualIndex = banners.findIndex(b => b.id === bannerId);
+    if (actualIndex <= 0) return;
+    const copy = [...banners];
+    const temp = copy[actualIndex - 1];
+    copy[actualIndex - 1] = copy[actualIndex];
+    copy[actualIndex] = temp;
+    if (typeof reorderBanners === 'function') {
+      reorderBanners(copy);
+    } else {
+      setBanners(copy);
+    }
   };
 
   const handleMoveDown = (bannerId) => {
-    setBanners(prev => {
-      const actualIndex = prev.findIndex(b => b.id === bannerId);
-      if (actualIndex === -1 || actualIndex >= prev.length - 1) return prev;
-      const copy = [...prev];
-      const temp = copy[actualIndex + 1];
-      copy[actualIndex + 1] = copy[actualIndex];
-      copy[actualIndex] = temp;
-      return copy;
-    });
+    const actualIndex = banners.findIndex(b => b.id === bannerId);
+    if (actualIndex === -1 || actualIndex >= banners.length - 1) return;
+    const copy = [...banners];
+    const temp = copy[actualIndex + 1];
+    copy[actualIndex + 1] = copy[actualIndex];
+    copy[actualIndex] = temp;
+    if (typeof reorderBanners === 'function') {
+      reorderBanners(copy);
+    } else {
+      setBanners(copy);
+    }
   };
 
   return (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useStore } from '../../context/StoreContext';
 import {
   Settings,
@@ -24,9 +24,23 @@ export const AdminSettings = () => {
     categories,
     banners,
     orders,
+    refreshStoreData,
     showToast
   } = useStore();
   const [formData, setFormData] = useState({ ...settings });
+
+  useEffect(() => {
+    if (settings) {
+      setFormData(prev => ({
+        ...prev,
+        ...settings,
+        bankDetails: {
+          ...(prev.bankDetails || {}),
+          ...(settings.bankDetails || {})
+        }
+      }));
+    }
+  }, [settings]);
 
   const handleDownloadFullBackup = () => {
     const fullBackup = {
@@ -53,12 +67,12 @@ export const AdminSettings = () => {
     showToast('Full store backup downloaded successfully!');
   };
 
-  const handleSyncAllData = () => {
-    localStorage.setItem('haveitall_products', JSON.stringify(products));
-    localStorage.setItem('haveitall_brands', JSON.stringify(brands));
-    localStorage.setItem('haveitall_categories', JSON.stringify(categories));
-    localStorage.setItem('haveitall_settings', JSON.stringify(settings));
-    showToast('All products, brands, and settings permanently saved and synchronized!');
+  const handleSyncAllData = async () => {
+    await updateSettings(formData);
+    if (typeof refreshStoreData === 'function') {
+      await refreshStoreData({ silent: true });
+    }
+    showToast('All settings & catalog synchronized with MongoDB Atlas live database!', 'success');
   };
 
   const handleSubmit = (e) => {
@@ -271,7 +285,7 @@ export const AdminSettings = () => {
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            All your products (with barcodes and image galleries), brands (with logos, banners, and custom Q&As), and store settings are automatically persisted to local storage. You can also explicitly synchronize them or download a complete JSON backup file.
+            All your products (with barcodes and image galleries), brands (with logos, banners, and custom Q&amp;As), and store settings are automatically saved to the live MongoDB Atlas database so changes reflect immediately on your website. You can also force a live re-sync or download a complete JSON backup file.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">

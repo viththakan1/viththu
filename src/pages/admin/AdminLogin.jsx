@@ -10,7 +10,7 @@ export const AdminLogin = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { showToast } = useStore();
+  const { showToast, refreshStoreData } = useStore();
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -30,6 +30,9 @@ export const AdminLogin = () => {
         }
         if (res.admin) {
           localStorage.setItem('admin_user', JSON.stringify(res.admin));
+        }
+        if (typeof refreshStoreData === 'function') {
+          await refreshStoreData({ silent: true });
         }
         showToast(res.admin?.name ? `Welcome back, ${res.admin.name}!` : 'Admin sign-in successful!');
         navigate('/admin');

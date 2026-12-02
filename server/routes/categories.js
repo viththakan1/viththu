@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Category } from '../models/Category.js';
 import { Product } from '../models/Product.js';
 import { toSlug, createSlug } from '../utils/slug.js';
@@ -8,7 +9,7 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   try {
-    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const categories = await Category.find().sort({ count: -1 }).lean();
     res.json(categories);
   } catch (err) {
@@ -19,7 +20,7 @@ router.get('/', async (req, res) => {
 // GET category by slug or id, returning category details & matched products
 router.get('/:categorySlug', async (req, res) => {
   try {
-    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const rawParam = decodeURIComponent(req.params.categorySlug).trim();
     const cleanCategorySlug = toSlug(rawParam);
 
@@ -134,8 +135,12 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req,
     const data = { ...req.body };
     delete data._id;
 
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
     const category = await Category.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: data },
       { new: true, runValidators: true }
     );
@@ -150,7 +155,10 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req,
 // DELETE category (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const cat = await Category.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const cat = await Category.findOneAndDelete(idQuery);
     if (!cat) return res.status(404).json({ error: 'Category not found' });
     console.log(`✅ Category ID ${req.params.id} deleted from MongoDB Atlas!`);
     res.json({ message: 'Category deleted successfully', id: req.params.id });

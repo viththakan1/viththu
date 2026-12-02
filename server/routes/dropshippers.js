@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Dropshipper } from '../models/Dropshipper.js';
 import { generateToken, comparePassword, hashPassword, authenticate, requireRole } from '../utils/auth.js';
 import { authLimiter } from '../utils/rateLimiter.js';
@@ -121,8 +122,12 @@ router.put('/:id', authenticate, async (req, res) => {
       updateData.password = await hashPassword(String(updateData.password));
     }
 
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
     const dropshipper = await Dropshipper.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: updateData },
       { new: true }
     ).select('-password');
@@ -137,7 +142,10 @@ router.put('/:id', authenticate, async (req, res) => {
 // Delete Dropshipper (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const dropshipper = await Dropshipper.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const dropshipper = await Dropshipper.findOneAndDelete(idQuery);
     if (!dropshipper) return res.status(404).json({ error: 'Dropshipper not found' });
     res.json({ success: true, message: 'Dropshipper account permanently deleted' });
   } catch (err) {

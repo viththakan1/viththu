@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Vendor } from '../models/Vendor.js';
 import { generateToken, comparePassword, hashPassword, authenticate, requireRole } from '../utils/auth.js';
 import { authLimiter } from '../utils/rateLimiter.js';
@@ -121,8 +122,12 @@ router.put('/:id', authenticate, async (req, res) => {
       updateData.password = await hashPassword(String(updateData.password));
     }
 
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
     const vendor = await Vendor.findOneAndUpdate(
-      { id: req.params.id },
+      idQuery,
       { $set: updateData },
       { new: true }
     ).select('-password');
@@ -137,7 +142,10 @@ router.put('/:id', authenticate, async (req, res) => {
 // Delete Vendor (Admin only)
 router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const vendor = await Vendor.findOneAndDelete({ id: req.params.id });
+    const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+    const vendor = await Vendor.findOneAndDelete(idQuery);
     if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
     res.json({ success: true, message: 'Vendor account permanently deleted' });
   } catch (err) {

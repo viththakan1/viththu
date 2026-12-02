@@ -122,17 +122,19 @@ app.get('/api/health', (req, res) => {
 // Single-roundtrip Bootstrap endpoint (Sanitized public catalog data; sensitive orders/messages/vendor PII restricted to admin)
 app.get('/api/bootstrap', optionalAuth, async (req, res) => {
   try {
-    res.set('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const isAdmin = req.user && ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
 
-    const [products, categories, brands, banners, settings, reviews] = await Promise.all([
+    const [products, categories, brands, banners, mainSettings, fallbackSettings, reviews] = await Promise.all([
       Product.find().lean().catch(() => []),
       Category.find().lean().catch(() => []),
       Brand.find().lean().catch(() => []),
-      Banner.find().lean().catch(() => []),
+      Banner.find().sort({ sortOrder: 1, createdAt: 1 }).lean().catch(() => []),
+      Setting.findOne({ key: 'main_settings' }).lean().catch(() => null),
       Setting.findOne().lean().catch(() => null),
       Review.find().lean().catch(() => [])
     ]);
+    const settings = mainSettings || fallbackSettings || null;
 
     let vendors = [];
     let dropshippers = [];
