@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
-import { ShippingWaybill } from '../components/common/ShippingWaybill';
 import { PromoCodeBox } from '../components/common/PromoCodeBox';
 import { FARDAR_CITIES_BY_DISTRICT } from '../utils/fardarCities';
 import {
@@ -190,10 +189,10 @@ export const CheckoutPage = () => {
     }
   };
 
-  // Order Confirmation Success View with Official Waybill & Shipping Label
+  // Order Confirmation Success View (Clean Customer Summary without internal Shipping Waybill)
   if (confirmedOrder) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-12 space-y-6">
+      <div className="max-w-2xl mx-auto px-4 py-12 space-y-6">
         <div className="text-center space-y-2">
           <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-md">
             <CheckCircle2 className="w-8 h-8" />
@@ -205,7 +204,7 @@ export const CheckoutPage = () => {
             Thank You, {confirmedOrder.customer}!
           </h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Your package has been booked. Your official dispatch waybill and courier tracking label is ready below:
+            We have received your order <strong className="font-mono text-slate-800">{confirmedOrder.id}</strong> and will confirm dispatch details with you shortly.
           </p>
         </div>
 
@@ -221,9 +220,85 @@ export const CheckoutPage = () => {
           </div>
         )}
 
-        {/* Customer Shipping Label & Waybill */}
-        <div className="space-y-2">
-          <ShippingWaybill order={confirmedOrder} />
+        {/* Customer Order Summary Card */}
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden text-xs">
+          <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] text-slate-400 block">Order Reference</span>
+              <span className="font-mono font-extrabold text-sm text-slate-900">{confirmedOrder.id}</span>
+            </div>
+            <div className="text-right">
+              <span className="text-[11px] text-slate-400 block">Status</span>
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-bold text-[11px]">
+                {confirmedOrder.status || 'Processing'}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-slate-600">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Recipient</span>
+                <p className="font-bold text-slate-900 mt-0.5">{confirmedOrder.customer}</p>
+                <p className="font-mono text-slate-700">{confirmedOrder.phone}</p>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Delivery Destination</span>
+                <p className="text-slate-700 mt-0.5">{confirmedOrder.address}</p>
+                <p className="text-slate-500 mt-0.5">Payment: <strong className="text-slate-800">{confirmedOrder.paymentMethod}</strong></p>
+              </div>
+            </div>
+
+            {Array.isArray(confirmedOrder.products) && confirmedOrder.products.length > 0 && (
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Ordered Items ({confirmedOrder.products.length})
+                </h3>
+                <div className="divide-y divide-slate-100 border border-slate-100 rounded-2xl overflow-hidden">
+                  {confirmedOrder.products.map((item, idx) => (
+                    <div key={idx} className="p-3 flex items-center justify-between gap-3 bg-white">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 truncate">{item.name}</p>
+                        <p className="text-[11px] text-slate-400">Qty: {item.qty || 1} × {formatPrice(item.price || 0)}</p>
+                      </div>
+                      <span className="font-bold text-slate-900 shrink-0">
+                        {formatPrice((Number(item.price) || 0) * (Number(item.qty) || 1))}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="border-t border-slate-100 pt-3 space-y-1.5 text-slate-600">
+              {confirmedOrder.subtotal !== undefined && (
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span className="font-semibold text-slate-900">{formatPrice(confirmedOrder.subtotal)}</span>
+                </div>
+              )}
+              {Number(confirmedOrder.discount) > 0 && (
+                <div className="flex justify-between text-emerald-600 font-medium">
+                  <span>Promo Discount{confirmedOrder.couponCode ? ` (${confirmedOrder.couponCode})` : ''}</span>
+                  <span>-{formatPrice(confirmedOrder.discount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span>Delivery</span>
+                <span className="font-semibold text-slate-900">
+                  {Number(confirmedOrder.shipping) === 0 ? (
+                    <span className="text-emerald-600 font-bold uppercase">Free</span>
+                  ) : (
+                    formatPrice(confirmedOrder.shipping || 0)
+                  )}
+                </span>
+              </div>
+              <div className="border-t border-slate-200 pt-2.5 flex justify-between text-sm font-extrabold text-slate-900">
+                <span>Total Amount</span>
+                <span className="text-cyan-700">{formatPrice(confirmedOrder.total)}</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Bottom Navigation */}
