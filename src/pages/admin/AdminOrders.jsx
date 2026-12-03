@@ -353,23 +353,6 @@ export const AdminOrders = () => {
             <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
               Official courier partner for HaveItAll.lk islandwide delivery. 1-click pickup requests automatically generate official Fardar waybill barcodes & register COD collections.
             </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-              <span className="font-semibold text-white">Callback Webhook:</span>
-              <code className="px-2 py-0.5 rounded-md bg-slate-800 text-cyan-300 font-mono text-[11px] border border-slate-700">
-                https://haveitall.lk/api/courier/fardar/callback
-              </code>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText('https://haveitall.lk/api/courier/fardar/callback');
-                  showToast('Callback URL copied to clipboard!', 'info');
-                }}
-                className="hover:text-white cursor-pointer transition-colors p-1"
-                title="Copy Callback URL"
-              >
-                <Copy className="w-3.5 h-3.5" />
-              </button>
-            </div>
           </div>
         </div>
 
