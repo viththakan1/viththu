@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { ShippingWaybill } from '../../components/common/ShippingWaybill';
 import { FARDAR_CITIES_BY_DISTRICT } from '../../utils/fardarCities';
+import { buildCustomerOrderWhatsAppUrl } from '../../utils/whatsappHelpers';
 import {
   ShoppingBag,
   Search,
@@ -808,9 +809,9 @@ export const AdminOrders = () => {
             {/* Pinned Footer Actions */}
             <div className="flex px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/80 shrink-0">
               <a
-                href={`https://wa.me/${String(viewingOrder.phone || '').replace(/\D/g, '')}?text=Hello%20${encodeURIComponent(viewingOrder.customer || '')},%20this%20is%20HAVEITALL%20regarding%20your%20order%20${viewingOrder.id}.`}
+                href={buildCustomerOrderWhatsAppUrl(viewingOrder, selectedItemIndices, formatPrice)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
               >
                 <MessageSquare className="w-4 h-4" />
