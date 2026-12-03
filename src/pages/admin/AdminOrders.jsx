@@ -47,7 +47,6 @@ export const AdminOrders = () => {
     syncUnassignedOrdersWithWaybills,
     requestFardarPickup,
     requestFardarExistingPickup,
-    requestBatchFardarPickup,
     showToast
   } = useStore();
 
@@ -56,7 +55,6 @@ export const AdminOrders = () => {
   const [viewingOrder, setViewingOrder] = useState(null);
   const [waybillOrder, setWaybillOrder] = useState(null);
   const [loadingPickupOrderId, setLoadingPickupOrderId] = useState(null);
-  const [isBatchDispatching, setIsBatchDispatching] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -194,23 +192,6 @@ export const AdminOrders = () => {
     }
   };
 
-  const handleBatchFardarDispatch = async () => {
-    const unassigned = orders.filter(o => !o.waybillNumber || !o.waybillNumber.startsWith('API'));
-    if (unassigned.length === 0) {
-      alert('All orders already have official Fardar Express Domestic waybills assigned!');
-      return;
-    }
-    if (!window.confirm(`Request official Fardar Express Domestic pickups for ${unassigned.length} order(s)?`)) {
-      return;
-    }
-    setIsBatchDispatching(true);
-    try {
-      await requestBatchFardarPickup(unassigned.map(o => o.id));
-    } finally {
-      setIsBatchDispatching(false);
-    }
-  };
-
   const handleOpenEdit = (order) => {
     setEditingOrder(order);
     setEditFormData({
@@ -331,40 +312,6 @@ export const AdminOrders = () => {
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>{isRefreshing ? 'Syncing...' : 'Sync Live Orders'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Fardar Express Domestic (FED) Integration Hub */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white p-5 rounded-3xl shadow-sm border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="p-3 bg-red-600/20 border border-red-500/30 text-red-400 rounded-2xl shrink-0">
-            <Truck className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-heading text-base sm:text-lg font-bold text-white">
-                Fardar Express Domestic (PVT) LTD
-              </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider">
-                Client ID: 11203 (Active)
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              Official courier partner for HaveItAll.lk islandwide delivery. 1-click pickup requests automatically generate official Fardar waybill barcodes & register COD collections.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={isBatchDispatching}
-            onClick={handleBatchFardarDispatch}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-bold transition-all inline-flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
-          >
-            <Truck className={`w-4 h-4 ${isBatchDispatching ? 'animate-bounce text-yellow-300' : ''}`} />
-            <span>{isBatchDispatching ? 'Booking Pickups...' : 'Dispatch All to Fardar'}</span>
           </button>
         </div>
       </div>
