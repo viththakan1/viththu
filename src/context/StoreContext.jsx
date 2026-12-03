@@ -780,6 +780,26 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
+  const arrangePartialDelivery = async (orderId, payload) => {
+    try {
+      const res = await api.arrangePartialDelivery(orderId, payload);
+      if (res?.order) {
+        setOrders(prev => prev.map(o => (o.id === orderId || o._id === orderId) ? res.order : o));
+        showToast(
+          res.order.status === 'Partially Shipped'
+            ? `Delivery arranged (${res.shipment?.waybillNumber}). Remaining out-of-stock item(s) marked Pending Restock!`
+            : `Delivery arranged for all selected items (${res.shipment?.waybillNumber})!`,
+          'success'
+        );
+        return { success: true, order: res.order, shipment: res.shipment };
+      }
+      return { success: false, error: res?.error || 'Could not arrange delivery' };
+    } catch (err) {
+      showToast(err?.message || 'Failed to arrange delivery', 'error');
+      return { success: false, error: err?.message || 'Failed to arrange delivery' };
+    }
+  };
+
   const deleteOrder = async (orderId) => {
     try {
       setOrders(prev => prev.filter(o => o.id !== orderId && o._id !== orderId));
@@ -1921,6 +1941,7 @@ export const StoreProvider = ({ children }) => {
         refreshMyOrders,
         refreshMyDropshipOrders,
         updateOrderStatus,
+        arrangePartialDelivery,
         updateOrder,
         deleteOrder,
         addProduct,

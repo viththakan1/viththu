@@ -167,6 +167,7 @@ export const CustomerProfilePage = () => {
     const s = (status || '').toLowerCase();
     if (s.includes('cancel')) return -1;
     if (s.includes('deliver')) return 4;
+    if (s.includes('partial')) return 2;
     if (s.includes('transit') || s.includes('courier') || s.includes('shipped') || s.includes('dispatch')) return 3;
     if (s.includes('process') || s.includes('pack')) return 1;
     return 0; // Default Pending / Placed
@@ -702,12 +703,20 @@ export const CustomerProfilePage = () => {
                       {/* Purchased Items List */}
                       <div className="p-5 sm:p-6 space-y-3">
                         <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                          Items in this parcel ({order.products?.length || 0})
+                          Items in this order ({order.products?.length || 0})
                         </h4>
+                        {order.status === 'Partially Shipped' && (
+                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <span>
+                              In-stock items have been dispatched. Any item marked <strong>Pending Restock</strong> will be delivered as soon as stock arrives.
+                            </span>
+                          </div>
+                        )}
                         <div className="divide-y divide-slate-100">
                           {(order.products || []).map((item, pIdx) => (
                             <div key={pIdx} className="py-3 flex items-center justify-between gap-4">
-                              <div className="flex items-center gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
                                 {item.image ? (
                                   <img
                                     src={item.image}
@@ -719,7 +728,7 @@ export const CustomerProfilePage = () => {
                                     <Package className="w-5 h-5" />
                                   </div>
                                 )}
-                                <div>
+                                <div className="min-w-0">
                                   <p className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-1">
                                     {item.name}
                                   </p>
@@ -728,6 +737,20 @@ export const CustomerProfilePage = () => {
                                     {item.color && ` • Color: ${item.color}`}
                                     {item.size && ` • Size: ${item.size}`}
                                   </p>
+                                  {item.fulfillmentStatus === 'Pending Restock' && (
+                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                      <Clock className="w-3 h-3" />
+                                      <span>Pending Restock (Will be sent next)</span>
+                                    </span>
+                                  )}
+                                  {['Dispatched', 'Shipped', 'Delivered'].includes(item.fulfillmentStatus) && (
+                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                                      <Check className="w-3 h-3" />
+                                      <span>
+                                        Dispatched{item.waybillNumber ? ` • Waybill #${item.waybillNumber}` : ''}
+                                      </span>
+                                    </span>
+                                  )}
                                 </div>
                               </div>
 

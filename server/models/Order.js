@@ -12,7 +12,27 @@ const OrderSchema = new mongoose.Schema({
     price: { type: Number },
     color: { type: String },
     size: { type: String },
-    image: { type: String }
+    image: { type: String },
+    fulfillmentStatus: { type: String, default: 'Pending' },
+    waybillNumber: { type: String, default: '' },
+    shipmentId: { type: String, default: '' },
+    dispatchedAt: { type: String, default: '' }
+  }],
+  shipments: [{
+    shipmentId: { type: String },
+    createdAt: { type: String },
+    waybillNumber: { type: String, default: '' },
+    trackingNumber: { type: String, default: '' },
+    courierPartner: { type: String, default: 'Fardar Express Domestic (FED)' },
+    status: { type: String, default: 'Dispatched' },
+    parcelTotal: { type: Number, default: 0 },
+    notes: { type: String, default: '' },
+    items: [{
+      id: { type: String },
+      name: { type: String },
+      qty: { type: Number, default: 1 },
+      price: { type: Number }
+    }]
   }],
   total: { type: Number, required: true },
   subtotal: { type: Number },

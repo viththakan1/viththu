@@ -97,6 +97,7 @@ export const api = {
   getOrder: (id) => request(`/orders/${id}`),
   createOrder: (data) => request('/orders', { method: 'POST', body: JSON.stringify(data) }),
   updateOrderStatus: (id, status) => request(`/orders/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  arrangePartialDelivery: (id, data) => request(`/orders/${id}/arrange-delivery`, { method: 'POST', body: JSON.stringify(data) }),
   updateOrder: (id, data) => request(`/orders/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteOrder: (id) => request(`/orders/${id}`, { method: 'DELETE' }),
 

@@ -7,6 +7,7 @@ import { Dropshipper } from '../models/Dropshipper.js';
 import { Coupon } from '../models/Coupon.js';
 import { authenticate, requireRole, optionalAuth } from '../utils/auth.js';
 import { checkoutLimiter } from '../utils/rateLimiter.js';
+import { sendFardarNewWaybillPickup } from './courier.js';
 
 const router = express.Router();
 
@@ -202,6 +203,159 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
   } catch (err) {
     console.error('❌ Error saving order:', err.message);
     res.status(400).json({ error: err.message || 'Failed to place order' });
+  }
+});
+
+// ARRANGE DELIVERY FOR SELECTED ITEMS & HOLD OUT-OF-STOCK ITEMS AS PENDING RESTOCK (Admin only)
+router.post('/:id/arrange-delivery', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
+  try {
+    await ensureDbConnected();
+    const {
+      selectedIndices = [],
+      dispatchMethod = 'local', // 'local' | 'fardar_api'
+      manualWaybill = '',
+      parcelTotal
+    } = req.body || {};
+
+    const query = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
+    const order = await Order.findOne(query);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    const products = Array.isArray(order.products) ? order.products : [];
+    if (products.length === 0) {
+      return res.status(400).json({ error: 'This order has no items.' });
+    }
+
+    const selectedSet = new Set(
+      (Array.isArray(selectedIndices) ? selectedIndices : [])
+        .map((idx) => Number(idx))
+        .filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < products.length)
+    );
+
+    if (selectedSet.size === 0) {
+      return res.status(400).json({ error: 'Please select at least one in-stock product to arrange delivery.' });
+    }
+
+    const selectedItems = [];
+    selectedSet.forEach((idx) => {
+      const p = products[idx];
+      if (p) selectedItems.push(p);
+    });
+
+    const isCod = String(order.paymentMethod || '').toLowerCase().includes('cash');
+    const selectedSubtotal = selectedItems.reduce(
+      (sum, item) => sum + (Number(item.price) || 0) * Math.max(1, Number(item.qty) || 1),
+      0
+    );
+
+    const existingShipments = Array.isArray(order.shipments) ? [...order.shipments] : [];
+    const batchNumber = existingShipments.length + 1;
+    const shipmentId = `SHIP-${batchNumber}-${Date.now().toString().slice(-4)}`;
+    const nowIso = new Date().toISOString();
+
+    let batchWaybill = String(manualWaybill || '').trim();
+
+    if (dispatchMethod === 'fardar_api') {
+      const parcelDesc = selectedItems
+        .map((p) => `${p.name}${Number(p.qty) > 1 ? ` x${p.qty}` : ''}`)
+        .join(', ');
+      const fardarOrderId = batchNumber === 1 ? order.id : `${order.id}-P${batchNumber}`;
+      const codAmount = isCod ? Math.max(0, Number(parcelTotal ?? selectedSubtotal)) : 0;
+
+      const fardarRes = await sendFardarNewWaybillPickup({
+        order_id: fardarOrderId,
+        parcel_weight: '1',
+        parcel_description: parcelDesc,
+        recipient_name: order.customer,
+        recipient_contact_1: order.phone,
+        recipient_contact_2: '',
+        recipient_address: order.address,
+        recipient_city: order.city || 'Colombo',
+        amount: codAmount,
+        exchange: '0'
+      });
+
+      if (!fardarRes?.success || !fardarRes?.waybillNumber) {
+        return res.status(400).json({ error: 'Fardar Express pickup booking failed.' });
+      }
+      batchWaybill = String(fardarRes.waybillNumber).trim();
+    } else if (!batchWaybill) {
+      if (batchNumber === 1 && order.waybillNumber) {
+        batchWaybill = String(order.waybillNumber).trim();
+      } else {
+        const settingDoc = await Setting.findOneAndUpdate(
+          { key: 'main_settings' },
+          { $inc: { 'waybillSettings.currentNumber': 1 } },
+          { new: false, upsert: true }
+        ).lean();
+        const nextNum = settingDoc?.waybillSettings?.currentNumber;
+        batchWaybill = nextNum ? String(nextNum) : `WB-${Date.now().toString().slice(-7)}`;
+      }
+    }
+
+    // Update each product item's fulfillmentStatus
+    let hasRemainingPending = false;
+    const updatedProducts = products.map((item, idx) => {
+      const plain = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+      if (selectedSet.has(idx)) {
+        return {
+          ...plain,
+          fulfillmentStatus: 'Dispatched',
+          waybillNumber: batchWaybill,
+          shipmentId,
+          dispatchedAt: nowIso
+        };
+      }
+      const alreadyDispatched = ['Dispatched', 'Shipped', 'Delivered'].includes(plain.fulfillmentStatus);
+      if (alreadyDispatched) {
+        return plain;
+      }
+      hasRemainingPending = true;
+      return {
+        ...plain,
+        fulfillmentStatus: 'Pending Restock'
+      };
+    });
+
+    const newShipment = {
+      shipmentId,
+      createdAt: nowIso,
+      waybillNumber: batchWaybill,
+      trackingNumber: batchWaybill,
+      courierPartner: 'Fardar Express Domestic (FED)',
+      status: 'Dispatched',
+      parcelTotal: Number(parcelTotal ?? selectedSubtotal),
+      notes: hasRemainingPending
+        ? `Partial dispatch (${selectedItems.length} item${selectedItems.length > 1 ? 's' : ''}); remaining items pending restock`
+        : `Dispatched (${selectedItems.length} item${selectedItems.length > 1 ? 's' : ''})`,
+      items: selectedItems.map((p) => ({
+        id: p.id || '',
+        name: p.name || 'Product',
+        qty: Math.max(1, Number(p.qty) || 1),
+        price: Number(p.price) || 0
+      }))
+    };
+
+    const nextStatus = hasRemainingPending ? 'Partially Shipped' : 'Shipped';
+
+    order.products = updatedProducts;
+    order.shipments = [...existingShipments, newShipment];
+    order.status = nextStatus;
+    if (batchWaybill && (batchNumber === 1 || !order.waybillNumber || dispatchMethod === 'fardar_api')) {
+      order.waybillNumber = batchWaybill;
+      order.trackingNumber = batchWaybill;
+    }
+
+    await order.save();
+    res.json({ success: true, order, shipment: newShipment });
+  } catch (err) {
+    console.error('❌ Partial delivery error:', err.message);
+    res.status(400).json({ error: err.message || 'Failed to arrange delivery for selected items' });
   }
 });
 

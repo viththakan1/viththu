@@ -32,7 +32,9 @@ export const ShippingWaybill = ({
   const waybillId = rawWaybill ? String(rawWaybill).trim() : (rawIdDigits.length >= 7 ? rawIdDigits.slice(-8) : `18${(rawIdDigits || '666233').padStart(6, '0').slice(-6)}`);
   
   const isCOD = order?.paymentMethod === 'Cash on Delivery';
-  const codAmount = order?.total ? `${Number(order.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} LKR` : '10,500.00 LKR';
+  const codAmount = (order?.total !== undefined && order?.total !== null)
+    ? `${Number(order.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} LKR`
+    : '10,500.00 LKR';
   
   // Parcel Description from ordered products
   const parcelDesc = (order?.products && order.products.length > 0)
