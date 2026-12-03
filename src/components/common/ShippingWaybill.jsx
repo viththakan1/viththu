@@ -1,30 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import JsBarcode from 'jsbarcode';
 import QRCode from 'qrcode';
-import {
-  Printer,
-  Download,
-  Share2,
-  CheckCircle,
-  Truck,
-  MessageCircle,
-  X,
-  FileText
-} from 'lucide-react';
+import { Printer, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { HAVEITALL_LOGO } from '../../assets/waybillLogo';
 
 export const ShippingWaybill = ({
   order,
-  onClose,
-  showAdminControls = false,
-  onUpdateStatus
+  onClose
 }) => {
-  const { formatPrice, settings, showToast, requestFardarPickup } = useStore();
+  const { settings } = useStore();
   const barcodeRef = useRef(null);
   const qrCanvasRef = useRef(null);
-  const [isCopied, setIsCopied] = useState(false);
-  const [isRequestingPickup, setIsRequestingPickup] = useState(false);
 
   // Extract or generate Waybill ID matching standard Fardar Express Domestic (e.g. API5834515 or 18666233)
   const rawWaybill = order?.waybillNumber || order?.trackingNumber;
@@ -46,19 +33,6 @@ export const ShippingWaybill = ({
   const senderContact = (order?.vendorPickupPhone || order?.dropshipSenderPhone || settings?.phone || '770650063').replace(/^\+94/, '0').replace(/\s+/g, '');
   const senderName = order?.dropshipperName || order?.vendorPickupName || (settings?.storeName ? `${settings.storeName.toLowerCase().replace(/\s+/g, '')}.lk` : 'haveitall.lk');
   const senderAddress = order?.vendorPickupAddress || settings?.address || 'Sellathurai Veethy, Mallakam, Jaffna, Sri Lanka';
-
-  const handleRequestFardarPickup = async () => {
-    if (!order?.id) return;
-    setIsRequestingPickup(true);
-    try {
-      const res = await requestFardarPickup(order.id);
-      if (res && res.success && onUpdateStatus) {
-        onUpdateStatus(order.id, 'Processing');
-      }
-    } finally {
-      setIsRequestingPickup(false);
-    }
-  };
 
   // Render linear barcode (CODE128)
   useEffect(() => {
@@ -391,37 +365,6 @@ export const ShippingWaybill = ({
     }
   };
 
-  const handleShareWhatsApp = () => {
-    const phoneClean = (order?.phone || '').replace(/\D/g, '');
-    const message = `📦 *HAVEITALL Shipping Waybill*
-
-Waybill ID: *${waybillId}*
-Order ID: *${order?.id || 'ORD-001'}*
-
-👤 *Recipient:* ${order?.customer || 'Customer'}
-📍 *Address:* ${order?.address || 'Sri Lanka'}
-📞 *Contact:* ${order?.phone || 'N/A'}
-
-💰 *${isCOD ? 'COD Amount' : 'Prepaid'}:* ${isCOD ? `${formatPrice(order?.total || 0)}` : 'LKR 0.00 (PAID)'}
-📦 *Parcel:* ${parcelDesc}
-
-_HAVEITALL - Beauty and Lifestyle_`;
-
-    const url = phoneClean
-      ? `https://wa.me/${phoneClean}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
-
-    window.open(url, '_blank', 'noopener,noreferrer');
-    if (showToast) showToast('Opened WhatsApp with waybill details!');
-  };
-
-  const handleCopyWaybill = () => {
-    navigator.clipboard.writeText(waybillId);
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
-    if (showToast) showToast('Waybill ID copied to clipboard!');
-  };
-
   return (
     <div className="shipping-waybill-wrapper space-y-4">
       {/* Embedded Exact 100mm x 150mm Print Styling */}
@@ -468,90 +411,27 @@ _HAVEITALL - Beauty and Lifestyle_`;
         }
       `}</style>
 
-      {/* Action Toolbar (Hidden during print) */}
-      <div className="print:hidden flex flex-wrap items-center justify-between gap-3 p-3.5 bg-slate-900 text-white rounded-2xl shadow-lg border border-slate-800">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-red-500/20 text-red-400 rounded-xl">
-            <Truck className="w-5 h-5 text-red-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="font-heading text-sm font-bold text-white">
-                HAVEITALL Shipping Waybill
-              </h4>
-              <span className="px-2 py-0.5 rounded-md bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-                100mm × 150mm
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Exact replica of HAVEITALL courier shipping label for thermal sticker printing.
-            </p>
-          </div>
-        </div>
+      {/* Compact Print & Close Actions (Hidden during print) */}
+      <div className="print:hidden flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-md transition-colors flex items-center gap-1.5 cursor-pointer"
+        >
+          <Printer className="w-4 h-4" />
+          <span>Print Label</span>
+        </button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {(!order?.waybillNumber || !order.waybillNumber.startsWith('API')) && order?.id && (
-            <button
-              type="button"
-              disabled={isRequestingPickup}
-              onClick={handleRequestFardarPickup}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              title="Request pickup via Fardar Express Domestic API (Client ID: 11203)"
-            >
-              <Truck className={`w-4 h-4 ${isRequestingPickup ? 'animate-bounce text-yellow-300' : 'text-white'}`} />
-              <span>{isRequestingPickup ? 'Calling Fardar API...' : 'Request Fardar Pickup (11203)'}</span>
-            </button>
-          )}
-
+        {onClose && (
           <button
             type="button"
-            onClick={handlePrint}
-            className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-md transition-colors flex items-center gap-1.5 cursor-pointer"
+            onClick={onClose}
+            className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-sm transition-colors cursor-pointer"
+            title="Close Waybill"
           >
-            <Printer className="w-4 h-4" />
-            <span>Print Label (100×150mm)</span>
+            <X className="w-4 h-4" />
           </button>
-
-          <button
-            type="button"
-            onClick={handleShareWhatsApp}
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>Send to WhatsApp</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyWaybill}
-            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            {isCopied ? <CheckCircle className="w-4 h-4 text-emerald-400" /> : <FileText className="w-4 h-4 text-slate-400" />}
-            <span>{isCopied ? 'Copied!' : 'Copy ID'}</span>
-          </button>
-
-          {showAdminControls && onUpdateStatus && order?.status !== 'Shipped' && (
-            <button
-              type="button"
-              onClick={() => onUpdateStatus(order.id, 'Shipped')}
-              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Truck className="w-4 h-4" />
-              <span>Mark Shipped</span>
-            </button>
-          )}
-
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Close Waybill"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
       {/* ========================================================================= */}
