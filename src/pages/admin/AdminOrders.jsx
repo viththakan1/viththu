@@ -140,7 +140,6 @@ export const AdminOrders = () => {
   const totalStickers = Math.max(0, Number(endNo) - Number(startNo) + 1);
   const usedStickers = Math.max(0, Number(currentNo) - Number(startNo));
   const remainingStickers = Math.max(0, Number(endNo) - Number(currentNo) + 1);
-  const percentageUsed = totalStickers > 0 ? Math.min(100, Math.round((usedStickers / totalStickers) * 100)) : 0;
 
   const handleSaveWaybillSettings = (e) => {
     e.preventDefault();
@@ -463,9 +462,6 @@ export const AdminOrders = () => {
                 <h3 className="font-heading text-lg font-bold text-slate-900">
                   Waybill Barcode Sticker Sequence & Roll Sync
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-900 text-[10px] font-black uppercase tracking-wider">
-                  Auto +1 Per Order
-                </span>
               </div>
               <p className="text-xs text-slate-500 mt-1">
                 Sync with your physical Fardar Express Domestic (FED) sticker roll or barcode booklet. Every completed customer order automatically increments the waybill number by <strong>+1</strong>.
@@ -565,20 +561,6 @@ export const AdminOrders = () => {
           </div>
         </div>
 
-        {/* Progress Bar */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Sticker Roll Utilization: <strong>{percentageUsed}% used</strong></span>
-            <span><strong>{remainingStickers} stickers left</strong> until #{endNo}</span>
-          </div>
-          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
-            <div
-              className={`h-full transition-all duration-500 ${percentageUsed > 90 ? 'bg-amber-500' : 'bg-gradient-to-r from-cyan-500 to-blue-600'}`}
-              style={{ width: `${percentageUsed}%` }}
-            />
-          </div>
-        </div>
-
         {remainingStickers < 25 && (
           <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2.5 text-xs text-amber-800">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -642,19 +624,6 @@ export const AdminOrders = () => {
             </button>
           </div>
         </form>
-
-        <div className="flex items-center gap-2 pt-1 text-xs text-slate-600">
-          <input
-            type="checkbox"
-            id="autoIncCheckbox"
-            checked={autoInc}
-            onChange={e => setAutoInc(e.target.checked)}
-            className="w-4 h-4 text-cyan-600 rounded border-slate-300 focus:ring-cyan-500 cursor-pointer"
-          />
-          <label htmlFor="autoIncCheckbox" className="cursor-pointer select-none">
-            <strong>Auto-Increment +1:</strong> Automatically advance the next waybill barcode number (+1) whenever a customer completes an order.
-          </label>
-        </div>
       </div>
 
       {/* Order Details Modal */}
