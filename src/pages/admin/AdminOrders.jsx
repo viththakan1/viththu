@@ -451,19 +451,14 @@ export const AdminOrders = () => {
       {/* ========================================================================= */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3">
             <div className="p-3 bg-gradient-to-br from-cyan-600 to-blue-700 text-white rounded-2xl shadow-md">
               <Barcode className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-heading text-lg font-bold text-slate-900">
-                  Waybill Barcode Sticker Sequence & Roll Sync
-                </h3>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Sync with your physical Fardar Express Domestic (FED) sticker roll or barcode booklet. Every completed customer order automatically increments the waybill number by <strong>+1</strong>.
-              </p>
+              <h3 className="font-heading text-lg font-bold text-slate-900">
+                Waybill Barcode Sticker Sequence & Roll Sync
+              </h3>
             </div>
           </div>
 
