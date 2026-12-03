@@ -866,6 +866,7 @@ export const StoreProvider = ({ children }) => {
         const waybill = res.waybillNumber;
         setOrders(prev => prev.map(o => o.id === orderId ? {
           ...o,
+          ...(res.order || {}),
           waybillNumber: waybill,
           trackingNumber: waybill,
           courierPartner: 'Fardar Express Domestic (FED)',

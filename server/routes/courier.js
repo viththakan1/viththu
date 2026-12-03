@@ -72,62 +72,176 @@ export const cleanSriLankaPhone = (phone = '') => {
 };
 
 /**
+ * Build ordered Fardar destination city candidates so parenthesized or unnormalized city names
+ * (e.g. "Colombo 01 (Fort)" or "Trincomalee District") resolve cleanly without 209 Invalid City errors.
+ */
+export const buildFardarCityCandidates = (rawCity = '', rawAddress = '') => {
+  const candidates = [];
+  const pushUnique = (val) => {
+    const clean = String(val || '').trim().slice(0, 50);
+    if (clean && !candidates.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+      candidates.push(clean);
+    }
+  };
+
+  const trimmed = String(rawCity || '').trim();
+  if (trimmed) {
+    // Strip trailing country/district noise first
+    const baseClean = trimmed
+      .replace(/,\s*sri lanka$/i, '')
+      .replace(/\s+district$/i, '')
+      .trim();
+
+    // Parenthesized labels like "Colombo 01 (Fort)" are rejected by Fardar API; prefer clean area & prefix
+    const parenMatch = baseClean.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+    if (parenMatch) {
+      pushUnique(parenMatch[2]); // e.g. "Fort"
+      pushUnique(parenMatch[1]); // e.g. "Colombo 01"
+      pushUnique(parenMatch[1].replace(/\s+0?(\d+)$/, ' $1'));
+    } else {
+      pushUnique(baseClean);
+    }
+
+    if (baseClean.includes(',')) {
+      pushUnique(baseClean.split(',')[0]);
+    }
+
+    // Look up parent district city for safe same-district fallback if Fardar lacks a sub-town
+    const lowerSearch = (parenMatch ? parenMatch[2] : baseClean).toLowerCase();
+    for (const [districtKey, cityList] of Object.entries(FARDAR_CITIES_BY_DISTRICT)) {
+      const districtCity = districtKey === 'NuwaraEliya' ? 'Nuwara Eliya' : districtKey;
+      const matchesDistrictTown = cityList.some((c) => {
+        const cl = c.toLowerCase();
+        return cl === lowerSearch || cl === baseClean.toLowerCase();
+      });
+      if (matchesDistrictTown || districtCity.toLowerCase() === lowerSearch) {
+        pushUnique(districtCity);
+        break;
+      }
+    }
+
+    if (/^colombo\s+\d+/i.test(baseClean)) {
+      pushUnique('Colombo');
+    }
+  }
+
+  // If city was missing or unrecognized, check address text for any known Fardar city
+  const addrLower = String(rawAddress || '').toLowerCase();
+  if (candidates.length === 0 && addrLower) {
+    const matched = ALL_FARDAR_CITIES.find((c) => addrLower.includes(c.toLowerCase()));
+    if (matched) pushUnique(matched);
+  }
+
+  if (candidates.length === 0) {
+    pushUnique('Colombo');
+  }
+
+  return candidates;
+};
+
+const callFardarEndpointWithCityFallback = async ({
+  endpoint,
+  endpointName,
+  statusMap,
+  invalidCityCode,
+  baseParams,
+  rawCity,
+  rawAddress,
+  fallbackWaybill = ''
+}) => {
+  const cityCandidates = buildFardarCityCandidates(rawCity, rawAddress);
+  let lastResult = null;
+
+  for (const candidateCity of cityCandidates) {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(baseParams)) {
+      params.append(k, v);
+    }
+    params.append('recipient_city', candidateCity);
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: params.toString()
+    });
+
+    const rawText = await response.text();
+    let jsonResult = null;
+    try {
+      jsonResult = JSON.parse(rawText);
+    } catch {
+      throw new Error(`Invalid JSON response from Fardar API: ${rawText}`);
+    }
+
+    const statusCode = String(jsonResult.status || '');
+    if (statusCode === '200') {
+      return {
+        success: true,
+        statusCode: 200,
+        waybillNumber: String(jsonResult.waybill_no || jsonResult.waybillID || fallbackWaybill),
+        usedCity: candidateCity,
+        message:
+          endpointName === 'existing_waybill_api_v1'
+            ? 'Parcel pickup registered successfully with existing Fardar waybill'
+            : 'Pickup request created successfully with Fardar Express Domestic (New Waybill)',
+        endpoint: endpointName,
+        raw: jsonResult
+      };
+    }
+
+    const errorMessage =
+      statusCode === invalidCityCode
+        ? `Invalid City "${rawCity || candidateCity}" — please update the order's Delivery City and try again.`
+        : statusMap[statusCode] || `Fardar API error (Code: ${statusCode})`;
+
+    lastResult = {
+      success: false,
+      statusCode: Number(statusCode) || 400,
+      error: errorMessage,
+      endpoint: endpointName,
+      raw: jsonResult
+    };
+
+    // Only retry next fallback city if Fardar rejected the city itself
+    if (statusCode !== invalidCityCode) {
+      break;
+    }
+  }
+
+  return lastResult;
+};
+
+/**
  * Sends a pickup request for a NEW waybill (calls new_api_v1.php)
  */
 export const sendFardarNewWaybillPickup = async (parcelData) => {
   if (!FARDAR_CONFIG.CLIENT_ID || !FARDAR_CONFIG.API_KEY) {
     throw new Error('Fardar courier service is not configured. Missing FARDAR_CLIENT_ID or FARDAR_API_KEY environment variables.');
   }
-  const params = new URLSearchParams();
-  params.append('client_id', FARDAR_CONFIG.CLIENT_ID);
-  params.append('api_key', FARDAR_CONFIG.API_KEY);
-  params.append('order_id', String(parcelData.order_id || `ORD-${Date.now().toString().slice(-6)}`));
-  params.append('parcel_weight', String(parcelData.parcel_weight || '1'));
-  params.append('parcel_description', String(parcelData.parcel_description || 'Cosmetics & Skincare Essentials').slice(0, 200));
-  params.append('recipient_name', String(parcelData.recipient_name || 'Valued Customer').slice(0, 100));
-  params.append('recipient_contact_1', cleanSriLankaPhone(parcelData.recipient_contact_1));
-  params.append('recipient_contact_2', parcelData.recipient_contact_2 ? cleanSriLankaPhone(parcelData.recipient_contact_2) : '');
-  params.append('recipient_address', String(parcelData.recipient_address || 'Colombo, Sri Lanka').slice(0, 250));
-  params.append('recipient_city', String(parcelData.recipient_city || 'Colombo').slice(0, 50));
-  params.append('amount', String(Math.round(Number(parcelData.amount || 0))));
-  params.append('exchange', String(parcelData.exchange || '0'));
 
-  const response = await fetch(FARDAR_CONFIG.NEW_WAYBILL_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded'
-    },
-    body: params.toString()
+  return callFardarEndpointWithCityFallback({
+    endpoint: FARDAR_CONFIG.NEW_WAYBILL_ENDPOINT,
+    endpointName: 'new_api_v1',
+    statusMap: FARDAR_STATUS_CODES,
+    invalidCityCode: '209',
+    rawCity: parcelData.recipient_city,
+    rawAddress: parcelData.recipient_address,
+    baseParams: {
+      client_id: FARDAR_CONFIG.CLIENT_ID,
+      api_key: FARDAR_CONFIG.API_KEY,
+      order_id: String(parcelData.order_id || `ORD-${Date.now().toString().slice(-6)}`),
+      parcel_weight: String(parcelData.parcel_weight || '1'),
+      parcel_description: String(parcelData.parcel_description || 'Cosmetics & Skincare Essentials').slice(0, 200),
+      recipient_name: String(parcelData.recipient_name || 'Valued Customer').slice(0, 100),
+      recipient_contact_1: cleanSriLankaPhone(parcelData.recipient_contact_1),
+      recipient_contact_2: parcelData.recipient_contact_2 ? cleanSriLankaPhone(parcelData.recipient_contact_2) : '',
+      recipient_address: String(parcelData.recipient_address || 'Colombo, Sri Lanka').slice(0, 250),
+      amount: String(Math.round(Number(parcelData.amount || 0))),
+      exchange: String(parcelData.exchange || '0')
+    }
   });
-
-  const rawText = await response.text();
-  let jsonResult = null;
-  try {
-    jsonResult = JSON.parse(rawText);
-  } catch (err) {
-    throw new Error(`Invalid JSON response from Fardar API: ${rawText}`);
-  }
-
-  const statusCode = String(jsonResult.status || '');
-  if (statusCode === '200') {
-    return {
-      success: true,
-      statusCode: 200,
-      waybillNumber: String(jsonResult.waybill_no || ''),
-      message: 'Pickup request created successfully with Fardar Express Domestic (New Waybill)',
-      endpoint: 'new_api_v1',
-      raw: jsonResult
-    };
-  }
-
-  const errorMessage = FARDAR_STATUS_CODES[statusCode] || `Fardar API error (Code: ${statusCode})`;
-  return {
-    success: false,
-    statusCode: Number(statusCode) || 400,
-    error: errorMessage,
-    endpoint: 'new_api_v1',
-    raw: jsonResult
-  };
 };
 
 /**
@@ -142,57 +256,29 @@ export const sendFardarExistingWaybillPickup = async (parcelData) => {
     throw new Error('waybill_id is required when using existing waybill pickup');
   }
 
-  const params = new URLSearchParams();
-  params.append('client_id', FARDAR_CONFIG.CLIENT_ID);
-  params.append('api_key', FARDAR_CONFIG.API_KEY);
-  params.append('waybill_id', waybillId);
-  params.append('order_id', String(parcelData.order_id || `ORD-${Date.now().toString().slice(-6)}`));
-  params.append('parcel_weight', String(parcelData.parcel_weight || '1'));
-  params.append('parcel_description', String(parcelData.parcel_description || 'Cosmetics & Skincare Essentials').slice(0, 200));
-  params.append('recipient_name', String(parcelData.recipient_name || 'Valued Customer').slice(0, 100));
-  params.append('recipient_contact_1', cleanSriLankaPhone(parcelData.recipient_contact_1));
-  params.append('recipient_contact_2', parcelData.recipient_contact_2 ? cleanSriLankaPhone(parcelData.recipient_contact_2) : '');
-  params.append('recipient_address', String(parcelData.recipient_address || 'Colombo, Sri Lanka').slice(0, 250));
-  params.append('recipient_city', String(parcelData.recipient_city || 'Colombo').slice(0, 50));
-  params.append('amount', String(Math.round(Number(parcelData.amount || 0))));
-  params.append('exchange', String(parcelData.exchange || '0'));
-
-  const response = await fetch(FARDAR_CONFIG.EXISTING_WAYBILL_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded'
-    },
-    body: params.toString()
+  return callFardarEndpointWithCityFallback({
+    endpoint: FARDAR_CONFIG.EXISTING_WAYBILL_ENDPOINT,
+    endpointName: 'existing_waybill_api_v1',
+    statusMap: FARDAR_EXISTING_STATUS_CODES,
+    invalidCityCode: '213',
+    rawCity: parcelData.recipient_city,
+    rawAddress: parcelData.recipient_address,
+    fallbackWaybill: waybillId,
+    baseParams: {
+      client_id: FARDAR_CONFIG.CLIENT_ID,
+      api_key: FARDAR_CONFIG.API_KEY,
+      waybill_id: waybillId,
+      order_id: String(parcelData.order_id || `ORD-${Date.now().toString().slice(-6)}`),
+      parcel_weight: String(parcelData.parcel_weight || '1'),
+      parcel_description: String(parcelData.parcel_description || 'Cosmetics & Skincare Essentials').slice(0, 200),
+      recipient_name: String(parcelData.recipient_name || 'Valued Customer').slice(0, 100),
+      recipient_contact_1: cleanSriLankaPhone(parcelData.recipient_contact_1),
+      recipient_contact_2: parcelData.recipient_contact_2 ? cleanSriLankaPhone(parcelData.recipient_contact_2) : '',
+      recipient_address: String(parcelData.recipient_address || 'Colombo, Sri Lanka').slice(0, 250),
+      amount: String(Math.round(Number(parcelData.amount || 0))),
+      exchange: String(parcelData.exchange || '0')
+    }
   });
-
-  const rawText = await response.text();
-  let jsonResult = null;
-  try {
-    jsonResult = JSON.parse(rawText);
-  } catch (err) {
-    throw new Error(`Invalid JSON response from Fardar Existing Waybill API: ${rawText}`);
-  }
-
-  const statusCode = String(jsonResult.status || '');
-  if (statusCode === '200') {
-    return {
-      success: true,
-      statusCode: 200,
-      waybillNumber: String(jsonResult.waybill_no || jsonResult.waybillID || waybillId),
-      message: 'Parcel pickup registered successfully with existing Fardar waybill',
-      endpoint: 'existing_waybill_api_v1',
-      raw: jsonResult
-    };
-  }
-
-  const errorMessage = FARDAR_EXISTING_STATUS_CODES[statusCode] || `Fardar Existing Waybill API error (Code: ${statusCode})`;
-  return {
-    success: false,
-    statusCode: Number(statusCode) || 400,
-    error: errorMessage,
-    endpoint: 'existing_waybill_api_v1',
-    raw: jsonResult
-  };
 };
 
 /**
@@ -481,24 +567,24 @@ router.post('/fardar/pickup', authenticate, requireRole('admin', 'superadmin'), 
     const isCOD = order.paymentMethod === 'Cash on Delivery' || order.paymentMethod === 'COD';
     const parcelAmount = amount !== undefined ? amount : (isCOD ? order.total : 0);
 
-    // Check if using existing waybill endpoint
-    const existingWaybillNumber = String(waybillId || order.waybillNumber || '').trim();
+    // Route to existing_waybill_api_v1.php only when explicitly requested or when a CRE/CCP pre-printed waybill ID is passed
+    const explicitWaybillId = String(waybillId || '').trim();
     const isExisting = Boolean(
       useExistingWaybill ||
       req.body.existing === true ||
-      (existingWaybillNumber && (existingWaybillNumber.startsWith('CRE') || existingWaybillNumber.startsWith('CCP') || /^\d{7,8}$/.test(existingWaybillNumber)))
+      (explicitWaybillId && (explicitWaybillId.startsWith('CRE') || explicitWaybillId.startsWith('CCP')))
     );
 
     const fardarPayload = {
       order_id: order.id,
-      waybill_id: existingWaybillNumber,
+      waybill_id: explicitWaybillId || String(order.waybillNumber || '').trim(),
       parcel_weight: parcelWeight || '1',
       parcel_description: desc,
       recipient_name: order.customer,
       recipient_contact_1: order.phone,
       recipient_contact_2: recipientContact2 || '',
       recipient_address: order.address,
-      recipient_city: order.city || 'Colombo',
+      recipient_city: order.city || '',
       amount: parcelAmount,
       exchange: exchange || '0'
     };
@@ -511,6 +597,9 @@ router.post('/fardar/pickup', authenticate, requireRole('admin', 'superadmin'), 
       order.waybillNumber = result.waybillNumber;
       order.trackingNumber = result.waybillNumber;
       order.courierPartner = FARDAR_CONFIG.PROVIDER_NAME;
+      if (!order.city && result.usedCity) {
+        order.city = result.usedCity;
+      }
       if (order.status === 'Pending' || order.status === 'Payment Review') {
         order.status = 'Processing';
       }

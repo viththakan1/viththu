@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../../context/StoreContext';
 import { ShippingWaybill } from '../../components/common/ShippingWaybill';
-import { FARDAR_CITIES_BY_DISTRICT } from '../../utils/fardarCities';
+import { FARDAR_CITIES_BY_DISTRICT, ALL_FARDAR_CITIES } from '../../utils/fardarCities';
 import { buildCustomerOrderWhatsAppUrl } from '../../utils/whatsappHelpers';
 import {
   ShoppingBag,
@@ -903,6 +903,9 @@ export const AdminOrders = () => {
                     required
                   >
                     <option value="">-- Select Fardar City --</option>
+                    {editFormData.city && !ALL_FARDAR_CITIES.includes(editFormData.city) && (
+                      <option value={editFormData.city}>{editFormData.city}</option>
+                    )}
                     {Object.entries(FARDAR_CITIES_BY_DISTRICT).map(([district, cities]) => (
                       <optgroup key={district} label={`📍 ${district} District`}>
                         {cities.map((city) => (
