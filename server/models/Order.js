@@ -49,6 +49,12 @@ const OrderSchema = new mongoose.Schema({
   postalCode: { type: String, default: '' },
   notes: { type: String, default: '' },
   date: { type: String, default: () => new Date().toISOString().split('T')[0] },
+  deliveredAt: { type: String, default: '' },
+  statusHistory: [{
+    status: { type: String },
+    timestamp: { type: String },
+    note: { type: String, default: '' }
+  }],
   waybillNumber: { type: String, default: '' },
   trackingNumber: { type: String, default: '' },
   courierPartner: { type: String, default: 'Fardar Express Domestic (FED)' },

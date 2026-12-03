@@ -368,9 +368,24 @@ router.put('/:id/status', authenticate, requireRole('admin', 'superadmin'), asyn
       ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
       : { id: req.params.id };
 
+    const nowIso = new Date().toISOString();
+    const updatePayload = {
+      $set: { status },
+      $push: {
+        statusHistory: {
+          status,
+          timestamp: nowIso,
+          note: `Status updated to ${status}`
+        }
+      }
+    };
+    if (String(status || '').trim().toLowerCase() === 'delivered') {
+      updatePayload.$set.deliveredAt = nowIso;
+    }
+
     const order = await Order.findOneAndUpdate(
       query,
-      { $set: { status } },
+      updatePayload,
       { new: true }
     );
     if (!order) return res.status(404).json({ error: 'Order not found' });
