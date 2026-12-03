@@ -706,10 +706,10 @@ export const CustomerProfilePage = () => {
                           Items in this order ({order.products?.length || 0})
                         </h4>
                         {order.status === 'Partially Shipped' && (
-                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2">
+                            <Clock className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                             <span>
-                              In-stock items have been dispatched. Any item marked <strong>Pending Restock</strong> will be delivered as soon as stock arrives.
+                              In-stock items have been dispatched. Any item marked <span className="inline-block px-2 py-0.5 rounded-full bg-red-600 text-white font-bold text-[10px] mx-0.5">Pending Restock</span> will be delivered as soon as stock arrives.
                             </span>
                           </div>
                         )}
@@ -738,7 +738,7 @@ export const CustomerProfilePage = () => {
                                     {item.size && ` • Size: ${item.size}`}
                                   </p>
                                   {item.fulfillmentStatus === 'Pending Restock' && (
-                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                    <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold shadow-2xs">
                                       <Clock className="w-3 h-3" />
                                       <span>Pending Restock (Will be sent next)</span>
                                     </span>

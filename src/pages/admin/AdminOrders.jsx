@@ -378,7 +378,7 @@ export const AdminOrders = () => {
                       <option value="Cancelled">Cancelled</option>
                     </select>
                     {Array.isArray(order.products) && order.products.some(p => p.fulfillmentStatus === 'Pending Restock') && (
-                      <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                      <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold shadow-2xs">
                         <Clock className="w-2.5 h-2.5" />
                         <span>
                           {order.products.filter(p => p.fulfillmentStatus === 'Pending Restock').length} Pending Restock
@@ -388,18 +388,26 @@ export const AdminOrders = () => {
                   </td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      {(!order.waybillNumber || !order.waybillNumber.startsWith('API')) && (
-                        <button
-                          type="button"
-                          onClick={() => handleFardarDispatch(order.id)}
-                          disabled={loadingPickupOrderId === order.id}
-                          className="px-2.5 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-500 font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
-                          title="Request Fardar Express Pickup via Official API (11203)"
-                        >
-                          <Truck className={`w-3.5 h-3.5 ${loadingPickupOrderId === order.id ? 'animate-bounce text-yellow-300' : ''}`} />
-                          <span>{loadingPickupOrderId === order.id ? 'Booking...' : 'Fardar'}</span>
-                        </button>
-                      )}
+                      {(() => {
+                        const hasPendingRestock = Array.isArray(order.products) && order.products.some(p => p.fulfillmentStatus === 'Pending Restock');
+                        const isDispatchedStatus = (order.status === 'Shipped' || order.status === 'Delivered') && !hasPendingRestock;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleFardarDispatch(order.id)}
+                            disabled={loadingPickupOrderId === order.id}
+                            className={`px-2.5 py-1.5 rounded-lg font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 ${
+                              isDispatchedStatus
+                                ? 'bg-sky-100 text-sky-800 border border-sky-200 hover:bg-sky-200'
+                                : 'bg-red-600 text-white hover:bg-red-500'
+                            }`}
+                            title={isDispatchedStatus ? 'Order Shipped / Delivered via Fardar Express' : 'Request Fardar Express Pickup via Official API (11203)'}
+                          >
+                            <Truck className={`w-3.5 h-3.5 ${loadingPickupOrderId === order.id ? 'animate-bounce text-yellow-300' : ''}`} />
+                            <span>{loadingPickupOrderId === order.id ? 'Booking...' : 'Fardar'}</span>
+                          </button>
+                        );
+                      })()}
                       <button
                         onClick={() => setWaybillOrder(order)}
                         className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
@@ -777,7 +785,7 @@ export const AdminOrders = () => {
                                       Ready to Deliver
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold">
                                       <Clock className="w-3 h-3" />
                                       <span>{isPendingRestock ? 'Pending Restock (Send After Restock)' : 'Out of Stock — Hold Pending Restock'}</span>
                                     </span>
