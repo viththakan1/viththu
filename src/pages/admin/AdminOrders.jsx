@@ -137,8 +137,6 @@ export const AdminOrders = () => {
     }
   }, [waybillSettings]);
 
-  const totalStickers = Math.max(0, Number(endNo) - Number(startNo) + 1);
-  const usedStickers = Math.max(0, Number(currentNo) - Number(startNo));
   const remainingStickers = Math.max(0, Number(endNo) - Number(currentNo) + 1);
 
   const handleSaveWaybillSettings = (e) => {
@@ -508,56 +506,6 @@ export const AdminOrders = () => {
               <Printer className="w-3.5 h-3.5 text-cyan-400" />
               <span>Preview Next Label (#{currentNo})</span>
             </button>
-          </div>
-        </div>
-
-        {/* Live Inventory & Sequence Status Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-              Start Number
-            </span>
-            <span className="font-mono text-lg font-bold text-slate-800 mt-1 block">
-              {startNo}
-            </span>
-            <span className="text-[10px] text-slate-500 mt-0.5 block">First sticker in roll</span>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-              End Number
-            </span>
-            <span className="font-mono text-lg font-bold text-slate-800 mt-1 block">
-              {endNo}
-            </span>
-            <span className="text-[10px] text-slate-500 mt-0.5 block">Last sticker in roll</span>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-cyan-50/70 border border-cyan-200">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-cyan-800 uppercase tracking-wider block">
-                Next Order Waybill
-              </span>
-              <span className="px-1.5 py-0.5 rounded bg-cyan-600 text-white text-[9px] font-extrabold uppercase">
-                Active +1
-              </span>
-            </div>
-            <span className="font-mono text-lg font-black text-cyan-950 mt-1 block">
-              {currentNo}
-            </span>
-            <span className="text-[10px] text-cyan-700 mt-0.5 block">Assigned to next checkout</span>
-          </div>
-
-          <div className={`p-4 rounded-2xl border ${remainingStickers < 25 ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200/70'}`}>
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-              Stickers Remaining
-            </span>
-            <span className={`font-mono text-lg font-bold mt-1 block ${remainingStickers < 25 ? 'text-amber-700' : 'text-slate-800'}`}>
-              {remainingStickers} / {totalStickers}
-            </span>
-            <span className="text-[10px] text-slate-500 mt-0.5 block">
-              {usedStickers} stickers dispatched
-            </span>
           </div>
         </div>
 
