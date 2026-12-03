@@ -766,12 +766,12 @@ export const AdminOrders = () => {
                       <span className="text-cyan-700">{formatPrice(viewingOrder.total)}</span>
                     </div>
 
-                    {/* Quick Waybill Button (handles both full order and selected split-delivery batch) */}
-                    <button
-                      type="button"
-                      disabled={isArrangingDelivery}
-                      onClick={async () => {
-                        if (shouldSplitDispatch) {
+                    {/* Split Delivery Save Button (Shown only when admin unchecks out-of-stock items or sends a restocked batch) */}
+                    {shouldSplitDispatch && (
+                      <button
+                        type="button"
+                        disabled={isArrangingDelivery}
+                        onClick={async () => {
                           const isFirstBatch = !(Array.isArray(viewingOrder.shipments) && viewingOrder.shipments.length > 0);
                           const shippingExtra = isFirstBatch ? (Number(viewingOrder.shipping) || 0) : 0;
                           const discountSubtract = isFirstBatch ? (Number(viewingOrder.discount) || 0) : 0;
@@ -783,87 +783,39 @@ export const AdminOrders = () => {
                               dispatchMethod: 'local',
                               parcelTotal
                             });
-                            if (res?.success && res.shipment) {
-                              const targetBatchOrder = {
-                                ...res.order,
-                                products: res.shipment.items,
-                                waybillNumber: res.shipment.waybillNumber,
-                                trackingNumber: res.shipment.waybillNumber,
-                                total: res.shipment.parcelTotal
-                              };
-                              setViewingOrder(null);
-                              setWaybillOrder(targetBatchOrder);
+                            if (res?.success && res.order) {
+                              setViewingOrder(res.order);
                             }
                           } finally {
                             setIsArrangingDelivery(false);
                           }
-                        } else {
-                          const target = viewingOrder;
-                          setViewingOrder(null);
-                          setWaybillOrder(target);
-                        }
-                      }}
-                      className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Printer className="w-4 h-4 text-cyan-400 shrink-0" />
-                      <span>
-                        {isArrangingDelivery
-                          ? 'Arranging Delivery...'
-                          : shouldSplitDispatch
-                            ? `Arrange Delivery (${selectedItemIndices.length} Selected) & Print Waybill`
-                            : 'Open & Print Official Shipping Label (Waybill)'}
-                      </span>
-                    </button>
+                        }}
+                        className="w-full py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <CheckCircle className="w-4 h-4 shrink-0" />
+                        <span>
+                          {isArrangingDelivery
+                            ? 'Arranging Delivery...'
+                            : `Arrange Delivery (${selectedItemIndices.length} Selected) & Hold Rest Pending`}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 );
               })()}
-
-              {/* Admin Management Actions: Edit & Delete */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = viewingOrder;
-                    setViewingOrder(null);
-                    handleOpenEdit(target);
-                  }}
-                  className="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Edit className="w-4 h-4 text-amber-700" />
-                  <span>Edit Order Details</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDeleteOrder(viewingOrder)}
-                  disabled={isDeleting}
-                  className="py-2.5 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Delete this order permanently"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>{isDeleting ? 'Deleting...' : 'Delete Order'}</span>
-                </button>
-              </div>
             </div>
 
             {/* Pinned Footer Actions */}
-            <div className="flex flex-col sm:flex-row gap-2 px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/80 shrink-0">
+            <div className="flex px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/80 shrink-0">
               <a
                 href={`https://wa.me/${String(viewingOrder.phone || '').replace(/\D/g, '')}?text=Hello%20${encodeURIComponent(viewingOrder.customer || '')},%20this%20is%20HAVEITALL%20regarding%20your%20order%20${viewingOrder.id}.`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>WhatsApp Customer</span>
               </a>
-              <button
-                type="button"
-                onClick={() => setViewingOrder(null)}
-                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Close
-              </button>
             </div>
           </div>
         </div>
