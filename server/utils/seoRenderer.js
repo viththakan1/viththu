@@ -1,5 +1,13 @@
 import { toSlug, createSlug, isCleanSlug } from './slug.js';
 import { toCanonicalProxiedImageUrl } from './imageUrl.js';
+import {
+  buildProductSeoTitle,
+  buildProductSeoDescription,
+  buildProductAlternateNames,
+  getPrimaryProductSize,
+  buildProductDisplayHeading,
+  buildProductImageAlt
+} from '../../src/utils/productSeo.js';
 import { INITIAL_PRODUCTS, INITIAL_BRANDS, INITIAL_CATEGORIES } from '../../src/data/initialData.js';
 
 const SITE_URL = 'https://haveitall.lk';
@@ -625,11 +633,11 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
     const formattedPrice = Number(product.price || 0).toLocaleString('en-LK');
     const brandName = product.brand || 'HaveItAll';
-    const shortDesc = (product.description || '').replace(/\s+/g, ' ').slice(0, 160).trim() || `${product.name} available at HaveItAll.lk`;
-    const title = (product.seoTitle && product.seoTitle.startsWith(product.name))
-      ? product.seoTitle
-      : `${product.name} | Buy Online in Sri Lanka | HaveItAll.lk`;
-    const description = product.seoDescription || `${shortDesc} - Rs. ${formattedPrice}. 100% Authentic ${brandName} with Islandwide Cash on Delivery in Sri Lanka at HaveItAll.lk.`;
+    const title = buildProductSeoTitle(product);
+    const description = buildProductSeoDescription(product);
+    const alternateNames = buildProductAlternateNames(product);
+    const primarySize = getPrimaryProductSize(product);
+    const displayHeading = buildProductDisplayHeading(product);
     const canonicalUrl = `${SITE_URL}/product/${canonicalSlug}`;
     const rawGallery = [
       product.image,
@@ -655,6 +663,9 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const productSchemaNode = {
       "@type": "Product",
       "name": product.name,
+      ...(alternateNames.length > 0 ? { "alternateName": alternateNames } : {}),
+      "category": product.category || 'Skincare',
+      ...(primarySize ? { "size": primarySize } : {}),
       "image": safeImages,
       "description": product.description || description,
       "sku": String(product.barcode || product.id || canonicalSlug),
@@ -785,6 +796,10 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       ]
     };
 
+    const secondaryGalleryHtml = safeImages.length > 1
+      ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">${safeImages.slice(1, 6).map((img, idx) => `<img src="${escapeHtml(img)}" alt="${escapeHtml(buildProductImageAlt(product, idx + 1))}" width="80" height="80" loading="lazy" decoding="async" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;" />`).join('')}</div>`
+      : '';
+
     const semanticContent = `
       <main class="ssr-product-container" style="max-width:1200px;margin:0 auto;padding:24px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
         <nav aria-label="Breadcrumb" style="font-size:13px;margin-bottom:16px;color:#64748b;">
@@ -795,13 +810,14 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         </nav>
         <article style="display:flex;flex-wrap:wrap;gap:32px;">
           <div style="flex:1;min-width:300px;max-width:480px;">
-            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)} - ${escapeHtml(brandName)} Sri Lanka" width="1000" height="1000" loading="eager" fetchpriority="high" decoding="async" style="width:100%;height:auto;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
+            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(buildProductImageAlt(product, 0))}" width="1000" height="1000" loading="eager" fetchpriority="high" decoding="async" style="width:100%;height:auto;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
+            ${secondaryGalleryHtml}
           </div>
           <div style="flex:1;min-width:320px;">
             <div style="font-size:14px;color:#00838f;font-weight:700;text-transform:uppercase;margin-bottom:6px;">
               <a href="/brand/${toSlug(brandName)}" style="color:#00838f;text-decoration:none;">${escapeHtml(brandName)}</a>
             </div>
-            <h1 style="font-size:28px;font-weight:800;line-height:1.25;margin:0 0 12px 0;color:#0f172a;">${escapeHtml(product.name)}</h1>
+            <h1 style="font-size:28px;font-weight:800;line-height:1.25;margin:0 0 12px 0;color:#0f172a;">${escapeHtml(displayHeading)}</h1>
             <div style="font-size:26px;font-weight:800;color:#0f172a;margin-bottom:12px;">
               LKR ${formattedPrice}
               <span style="font-size:14px;font-weight:600;color:#16a34a;margin-left:8px;">(In Stock)</span>
@@ -1646,15 +1662,25 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, imag
   let out = html;
 
   if (title) {
-    out = out.replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+    let titleReplaced = false;
+    out = out.replace(/<title>.*?<\/title>/gis, () => {
+      if (!titleReplaced) {
+        titleReplaced = true;
+        return `<title>${escapeHtml(title)}</title>`;
+      }
+      return '';
+    });
+    if (!titleReplaced) {
+      out = out.replace('</head>', `    <title>${escapeHtml(title)}</title>\n  </head>`);
+    }
     out = out.replace(/<meta\s+property=["']og:title["'].*?>/i, `<meta property="og:title" content="${escapeHtml(title)}" />`);
     out = out.replace(/<meta\s+name=["']twitter:title["'].*?>/i, `<meta name="twitter:title" content="${escapeHtml(title)}" />`);
   }
 
   if (description) {
-    out = out.replace(/<meta\s+name=["']description["'].*?>/i, `<meta name="description" content="${escapeHtml(description)}" />`);
-    out = out.replace(/<meta\s+property=["']og:description["'].*?>/i, `<meta property="og:description" content="${escapeHtml(description)}" />`);
-    out = out.replace(/<meta\s+name=["']twitter:description["'].*?>/i, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
+    out = out.replace(/<meta\s+name=["']description["'].*?>/is, `<meta name="description" content="${escapeHtml(description)}" />`);
+    out = out.replace(/<meta\s+property=["']og:description["'].*?>/is, `<meta property="og:description" content="${escapeHtml(description)}" />`);
+    out = out.replace(/<meta\s+name=["']twitter:description["'].*?>/is, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
   }
 
   if (canonicalUrl === null) {

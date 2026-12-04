@@ -7,6 +7,14 @@ import { ProductDetailSkeleton } from '../components/common/ProductSkeleton';
 import { optimizeProductImage, getProductSrcSet } from '../utils/imageOptimizer';
 import { proxyImageUrl } from '../utils/imageProxy';
 import { createSlug, toSlug, getBrandPath, getCategoryPath } from '../utils/productUrl';
+import {
+  buildProductSeoTitle,
+  buildProductSeoDescription,
+  buildProductAlternateNames,
+  getPrimaryProductSize,
+  buildProductDisplayHeading,
+  buildProductImageAlt
+} from '../utils/productSeo';
 import { SEO } from '../components/common/SEO';
 import { api } from '../services/api';
 import {
@@ -404,19 +412,16 @@ export const ProductDetailPage = () => {
 
   const canonicalSlug = product ? (product.slug || createSlug(product.name || product.title || product.id)) : '';
   const canonicalUrl = canonicalSlug ? `https://haveitall.lk/product/${canonicalSlug}` : 'https://haveitall.lk/shop';
-  const formattedPrice = product ? Number(product.price || 0).toLocaleString('en-LK') : '0';
-  const cleanDescription = product?.description
-    ? product.description.replace(/\s+/g, ' ').slice(0, 160).trim()
-    : (product ? `${product.name} available at HaveItAll.lk` : '');
   const brandName = product?.brand || 'HaveItAll';
   const seoTitle = product
-    ? ((product.seoTitle && product.seoTitle.startsWith(product.name))
-        ? product.seoTitle
-        : `${product.name} | Buy Online in Sri Lanka | HaveItAll.lk`)
+    ? buildProductSeoTitle(product)
     : 'Product Not Found | HaveItAll.lk';
   const seoDescription = product
-    ? (product.seoDescription || `${cleanDescription} - Rs. ${formattedPrice}. 100% Authentic ${brandName} with Islandwide Cash on Delivery in Sri Lanka at HaveItAll.lk.`)
+    ? buildProductSeoDescription(product)
     : 'Shop 100% authentic global skincare, cosmetics, and supplements at HaveItAll.lk with islandwide Cash on Delivery in Sri Lanka.';
+  const alternateNames = product ? buildProductAlternateNames(product) : [];
+  const primarySize = product ? getPrimaryProductSize(product) : '';
+  const displayHeading = product ? buildProductDisplayHeading(product) : '';
 
   const rawProductGallery = product
     ? [product.image, ...(Array.isArray(product.images) ? product.images : [])].filter(
@@ -441,6 +446,9 @@ export const ProductDetailPage = () => {
     '@context': 'https://schema.org/',
     '@type': 'Product',
     name: product.name,
+    ...(alternateNames.length > 0 ? { alternateName: alternateNames } : {}),
+    category: product.category || 'Skincare',
+    ...(primarySize ? { size: primarySize } : {}),
     image: proxiedProductImages.length > 0 ? proxiedProductImages : [primarySeoImage],
     description: product.description || seoDescription,
     sku: String(product.barcode || product.id || canonicalSlug),
@@ -589,7 +597,7 @@ export const ProductDetailPage = () => {
                       >
                         <img
                           src={optimizeProductImage(img, 320, 90)}
-                          alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka - View ${idx + 1}`}
+                          alt={buildProductImageAlt(product, idx)}
                           className="w-full h-full object-cover"
                           loading="lazy"
                           decoding="async"
@@ -663,7 +671,7 @@ export const ProductDetailPage = () => {
                   src={optimizeProductImage(selectedImage || product.image, 2400, 95)}
                   srcSet={getProductSrcSet(selectedImage || product.image)}
                   sizes="(max-width: 1024px) 100vw, 50vw"
-                  alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`}
+                  alt={buildProductImageAlt(product, currentImageIndex)}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
@@ -796,7 +804,7 @@ export const ProductDetailPage = () => {
             </div>
 
             <h1 className="font-heading text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-              {product.name}
+              {displayHeading}
             </h1>
 
             {/* Rating & Expiry Date */}
