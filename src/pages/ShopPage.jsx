@@ -5,6 +5,7 @@ import { ProductCard } from '../components/common/ProductCard';
 import { ProductGridSkeleton } from '../components/common/ProductSkeleton';
 import { SEO } from '../components/common/SEO';
 import { toSlug, getCategoryPath } from '../utils/productUrl';
+import { proxyImageUrl } from '../utils/imageProxy';
 import {
   matchesSubcategory,
   matchesDepartmentProduct,
@@ -190,13 +191,76 @@ export const ShopPage = () => {
     ? `Shop 100% authentic ${currentCategoryName} at HaveItAll.lk. Genuine products with islandwide Cash on Delivery (COD) across Sri Lanka.`
     : "Browse 100% authentic skincare, health supplements, cosmetics, and beauty appliances at HaveItAll.lk. Islandwide Cash on Delivery across Sri Lanka.";
   const canonicalPath = categorySlug ? `/category/${toSlug(categorySlug)}` : "/shop";
+  const canonicalUrl = `https://haveitall.lk${canonicalPath}`;
+  const topProductImage = filteredProducts[0]?.image || products[0]?.image || '';
+  const seoImage = proxyImageUrl(matchedCategory?.image || topProductImage, {
+    absolute: true,
+    fallback: 'https://haveitall.lk/haveitall-logo.png'
+  });
+
+  const shopSchema = useMemo(() => {
+    const schemaItems = filteredProducts.slice(0, 60).map((p, idx) => {
+      const pSlug = p.slug || toSlug(p.name || p.title || p.id);
+      const pUrl = `https://haveitall.lk/product/${pSlug}`;
+      return {
+        '@type': 'ListItem',
+        position: idx + 1,
+        item: {
+          '@type': 'Product',
+          name: p.name || p.title,
+          url: pUrl,
+          image: proxyImageUrl(p.image || (Array.isArray(p.images) && p.images[0]) || '', {
+            absolute: true,
+            fallback: 'https://haveitall.lk/haveitall-logo.png'
+          }),
+          sku: String(p.barcode || p.id || pSlug),
+          brand: {
+            '@type': 'Brand',
+            name: p.brand || 'HaveItAll'
+          },
+          offers: {
+            '@type': 'Offer',
+            url: pUrl,
+            priceCurrency: 'LKR',
+            price: Number(p.price || 0),
+            availability: p.inStock !== false ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            itemCondition: 'https://schema.org/NewCondition'
+          }
+        }
+      };
+    });
+
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          '@id': canonicalUrl,
+          name: seoTitle,
+          description: seoDescription,
+          url: canonicalUrl,
+          numberOfItems: filteredProducts.length,
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: filteredProducts.length,
+            itemListElement: schemaItems
+          }
+        }
+      ]
+    };
+  }, [canonicalUrl, seoTitle, seoDescription, filteredProducts]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <SEO
         title={seoTitle}
         description={seoDescription}
-        canonicalPath={canonicalPath}
+        canonical={canonicalUrl}
+        image={seoImage}
+        imageWidth="1000"
+        imageHeight="1000"
+        type="website"
+        schema={shopSchema}
       />
       {/* Page Header */}
       <div className="mb-8 border-b border-cyan-100 pb-6">
@@ -465,8 +529,8 @@ export const ShopPage = () => {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-6">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
+              {filteredProducts.map((product, idx) => (
+                <ProductCard key={product.id} product={product} eager={idx < 4} />
               ))}
             </div>
           )}

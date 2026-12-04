@@ -54,9 +54,9 @@ export const optimizeProductImage = (url, width = 1400, quality = 92) => {
     return url;
   }
 
-  // Optimize Amazon CDN images to crystal-clear high definition (1500px master)
+  // Optimize Amazon CDN images to crystal-clear high definition (>= 600px min, 1500px master)
   if (isAmazonImageUrl(url)) {
-    const targetSize = width <= 320 ? 400 : width <= 700 ? 800 : 1500;
+    const targetSize = width <= 320 ? 600 : width <= 700 ? 1000 : 1500;
     const optimized = optimizeAmazonImage(url, targetSize);
     return proxyImageUrl(optimized);
   }
@@ -110,11 +110,11 @@ export const getProductSrcSet = (url) => {
   }
 
   if (isAmazonImageUrl(url)) {
-    const w400 = proxyImageUrl(optimizeAmazonImage(url, 400));
-    const w800 = proxyImageUrl(optimizeAmazonImage(url, 800));
+    const w600 = proxyImageUrl(optimizeAmazonImage(url, 600));
+    const w1000 = proxyImageUrl(optimizeAmazonImage(url, 1000));
     const w1200 = proxyImageUrl(optimizeAmazonImage(url, 1200));
     const w1500 = proxyImageUrl(optimizeAmazonImage(url, 1500));
-    return `${w400} 400w, ${w800} 800w, ${w1200} 1200w, ${w1500} 1500w`;
+    return `${w600} 600w, ${w1000} 1000w, ${w1200} 1200w, ${w1500} 1500w`;
   }
 
   return undefined;

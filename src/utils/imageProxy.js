@@ -7,6 +7,50 @@
 
 const SITE_ORIGIN = 'https://haveitall.lk';
 
+const isAmazonUrl = (url = '') => (
+  url.includes('media-amazon.com') ||
+  url.includes('images-amazon.com') ||
+  url.includes('ssl-images-amazon.com') ||
+  url.includes('amazon.com/images')
+);
+
+const unwrapProxyUrl = (url = '') => {
+  let current = String(url || '').trim();
+  for (let i = 0; i < 2; i += 1) {
+    if (!current.includes('/api/image-proxy') && !current.includes('/image-proxy?')) break;
+    try {
+      const parsed = current.startsWith('http') ? new URL(current) : new URL(current, SITE_ORIGIN);
+      const inner = parsed.searchParams.get('url');
+      if (!inner) break;
+      current = inner.trim();
+    } catch {
+      break;
+    }
+  }
+  return current;
+};
+
+const normalizeExternalImageUrl = (url = '') => {
+  const unwrapped = unwrapProxyUrl(url);
+  if (!isAmazonUrl(unwrapped)) return unwrapped;
+  try {
+    const [pathPart, queryPart] = unwrapped.split('?');
+    // Preserve explicit high-res Amazon modifiers (_SL1500_, _SL1000_, _SX1000_, _SX1500_), upgrade small ones (_SX522_, _SY300_, etc.) to _SL1500_
+    if (/\._(?:SL|SX|SY)(?:1\d{3}|2\d{3}|[6-9]\d{2})_\./.test(pathPart)) {
+      return queryPart ? `${pathPart}?${queryPart}` : pathPart;
+    }
+    let upgradedPath = pathPart;
+    if (/\._[^/]+\./.test(pathPart)) {
+      upgradedPath = pathPart.replace(/\._[^/]+\./, '._SL1500_.');
+    } else {
+      upgradedPath = pathPart.replace(/\.([a-zA-Z0-9]+)$/, '._SL1500_.$1');
+    }
+    return queryPart ? `${upgradedPath}?${queryPart}` : upgradedPath;
+  } catch {
+    return unwrapped;
+  }
+};
+
 /**
  * Check if a URL points to an external third-party host
  */
@@ -54,8 +98,11 @@ export const proxyImageUrl = (url, options = {}) => {
 
   // Handle local relative paths (/images/..., /favicon..., etc.)
   if (trimmed.startsWith('/')) {
-    // If it's already a proxied URL
     if (trimmed.startsWith('/api/image-proxy') || trimmed.startsWith('/image-proxy')) {
+      const unwrapped = normalizeExternalImageUrl(trimmed);
+      if (unwrapped.startsWith('http://') || unwrapped.startsWith('https://')) {
+        return `${base}/api/image-proxy?url=${encodeURIComponent(unwrapped)}`;
+      }
       return `${base}${trimmed}`;
     }
     return `${base}${trimmed}`;
@@ -64,14 +111,19 @@ export const proxyImageUrl = (url, options = {}) => {
   // Handle haveitall.lk or localhost URLs
   if (trimmed.startsWith(SITE_ORIGIN) || trimmed.startsWith('http://localhost') || trimmed.startsWith('http://127.0.0.1')) {
     if (trimmed.includes('/api/image-proxy') || trimmed.includes('/image-proxy')) {
+      const unwrapped = normalizeExternalImageUrl(trimmed);
+      if (unwrapped.startsWith('http://') || unwrapped.startsWith('https://')) {
+        return `${base}/api/image-proxy?url=${encodeURIComponent(unwrapped)}`;
+      }
       return absolute ? (trimmed.startsWith('http://localhost') ? trimmed.replace(/^http:\/\/localhost:\d+/, SITE_ORIGIN) : trimmed) : trimmed.replace(/^(https?:\/\/[^/]+)/, '');
     }
     return absolute ? trimmed : trimmed.replace(/^(https?:\/\/[^/]+)/, '');
   }
 
-  // External third-party URL (Amazon, Unsplash, Google, etc.) -> Route through proxy
+  // External third-party URL (Amazon, Unsplash, Google, etc.) -> Upgrade & Route through proxy
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    const encoded = encodeURIComponent(trimmed);
+    const normalized = normalizeExternalImageUrl(trimmed);
+    const encoded = encodeURIComponent(normalized);
     return `${base}/api/image-proxy?url=${encoded}`;
   }
 

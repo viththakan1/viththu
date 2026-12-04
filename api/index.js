@@ -286,13 +286,14 @@ app.get(/^\/(cosmatics|applieances|suppliments)(\/.*)?$/, (req, res) => {
 // SSR semantic HTML pre-rendering, metadata injection, and canonical tags
 app.get(['/', '/shop', '/cosmetics', '/appliances', '/fashion', '/brands', '/order-tracking', '/faq', '/contact', '/product/:param', '/brand/:param', '/category/:param'], async (req, res, next) => {
   try {
-    const [products, brands, categories] = await Promise.all([
+    const [products, brands, categories, reviews] = await Promise.all([
       Product.find().lean().catch(() => []),
       Brand.find().lean().catch(() => []),
       Category.find().lean().catch(() => []),
+      Review.find().lean().catch(() => []),
     ]);
     const baseHtml = getBaseHtml();
-    const result = renderSSRHtml(req.path, baseHtml, { products, brands, categories });
+    const result = renderSSRHtml(req.path, baseHtml, { products, brands, categories, reviews });
 
     if (result.redirect) {
       return res.redirect(result.status || 301, result.redirect);

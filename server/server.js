@@ -233,12 +233,13 @@ app.get('{*splat}', async (req, res, next) => {
   if (fs.existsSync(indexPath)) {
     try {
       const baseHtml = fs.readFileSync(indexPath, 'utf-8');
-      const [products, brands, categories] = await Promise.all([
+      const [products, brands, categories, reviews] = await Promise.all([
         Product.find().lean().catch(() => []),
         Brand.find().lean().catch(() => []),
         Category.find().lean().catch(() => []),
+        Review.find().lean().catch(() => []),
       ]);
-      const result = renderSSRHtml(req.path, baseHtml, { products, brands, categories });
+      const result = renderSSRHtml(req.path, baseHtml, { products, brands, categories, reviews });
 
       if (result.redirect) {
         return res.redirect(result.status || 301, result.redirect);

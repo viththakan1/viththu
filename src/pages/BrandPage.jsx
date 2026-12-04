@@ -177,8 +177,8 @@ export const BrandPage = () => {
           '@id': `https://haveitall.lk/brand/${canonicalBrandSlug}#brand`,
           'name': brandData.name,
           'description': brandData.description || `100% authentic skincare, cosmetics and lifestyle essentials by ${brandData.name}.`,
-          'logo': brandData.logo,
-          'image': brandData.banner,
+          'logo': proxyImageUrl(brandData.logo || allBrandProducts[0]?.image, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' }),
+          'image': proxyImageUrl(brandData.banner || brandData.logo || allBrandProducts[0]?.image, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' }),
           'areaServed': {
             '@type': 'Country',
             'name': 'Sri Lanka'
@@ -217,7 +217,7 @@ export const BrandPage = () => {
                 '@type': 'Product',
                 'name': p.name,
                 'url': `https://haveitall.lk/product/${p.slug || toSlug(p.name || p.id)}`,
-                'image': p.image || (Array.isArray(p.images) && p.images[0]) || '',
+                'image': proxyImageUrl(p.image || (Array.isArray(p.images) && p.images[0]) || '', { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' }),
                 'sku': String(p.barcode || p.id),
                 'offers': {
                   '@type': 'Offer',
@@ -263,7 +263,9 @@ export const BrandPage = () => {
         title={seoTitle}
         description={seoDescription}
         canonical={canonicalUrl}
-        image={proxyImageUrl(bannerImage || brandData.logo, { absolute: true })}
+        image={proxyImageUrl(brandData.logo || bannerImage, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' })}
+        imageWidth="1000"
+        imageHeight="1000"
         type="website"
         schema={schemaStructuredData}
       />
@@ -362,8 +364,8 @@ export const BrandPage = () => {
           <ProductGridSkeleton count={8} cols="grid-cols-2 md:grid-cols-3 lg:grid-cols-4" />
         ) : displayedProducts.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-            {displayedProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
+            {displayedProducts.map((product, idx) => (
+              <ProductCard key={product.id} product={product} eager={idx < 4} />
             ))}
           </div>
         ) : (

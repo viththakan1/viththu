@@ -1,6 +1,13 @@
 # HaveItAll.lk - 100% Authentic Skincare, Supplements & Cosmetics in Sri Lanka
 User-agent: *
 Allow: /
+Allow: /api/image-proxy
+Allow: /image-proxy
+Allow: /product/
+Allow: /brand/
+Allow: /category/
+Allow: /shop
+Allow: /sitemap.xml
 Disallow: /admin
 Disallow: /admin/
 Disallow: /vendor
@@ -9,9 +16,34 @@ Disallow: /dropshipper
 Disallow: /dropshipper/
 Disallow: /api/
 
+# Google Search & Googlebot-Image explicit image crawling permission
+User-agent: Googlebot
+Allow: /
+Allow: /api/image-proxy
+Allow: /image-proxy
+Disallow: /admin
+Disallow: /vendor
+Disallow: /dropshipper
+Disallow: /api/
+
+User-agent: Googlebot-Image
+Allow: /
+Allow: /api/image-proxy
+Allow: /image-proxy
+Allow: /product/
+Allow: /brand/
+Allow: /category/
+Allow: /shop
+Allow: /images/
+Disallow: /admin
+Disallow: /vendor
+Disallow: /dropshipper
+Disallow: /api/
+
 # Explicitly Allow AI Search Engines and Conversational Discovery Agents
 User-agent: GPTBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -19,6 +51,7 @@ Disallow: /api/
 
 User-agent: OAI-SearchBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -29,6 +62,7 @@ Allow: /
 
 User-agent: ClaudeBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -36,6 +70,7 @@ Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -43,6 +78,7 @@ Disallow: /api/
 
 User-agent: Applebot-Extended
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper

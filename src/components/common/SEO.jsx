@@ -14,6 +14,8 @@ export const SEO = ({
   description,
   canonical,
   image = 'https://haveitall.lk/haveitall-logo.png',
+  imageWidth,
+  imageHeight,
   type = 'website',
   productPrice,
   schema
@@ -61,6 +63,8 @@ export const SEO = ({
     setMetaTag('property', 'og:url', fullCanonical);
     setMetaTag('property', 'og:type', type);
     if (proxiedImage) setMetaTag('property', 'og:image', proxiedImage);
+    if (imageWidth) setMetaTag('property', 'og:image:width', String(imageWidth));
+    if (imageHeight) setMetaTag('property', 'og:image:height', String(imageHeight));
 
     // Twitter Card Tags
     setMetaTag('name', 'twitter:card', 'summary_large_image');
@@ -87,7 +91,7 @@ export const SEO = ({
     } else if (scriptEl) {
       scriptEl.remove();
     }
-  }, [title, description, canonical, image, type, productPrice, schema]);
+  }, [title, description, canonical, image, imageWidth, imageHeight, type, productPrice, schema]);
 
   return null;
 };

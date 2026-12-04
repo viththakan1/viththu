@@ -5,7 +5,7 @@ import { Star, ShoppingBag } from 'lucide-react';
 import { optimizeProductImage, getProductSrcSet } from '../../utils/imageOptimizer';
 import { getProductPath, getBrandPath, getCategoryPath } from '../../utils/productUrl';
 
-export const ProductCard = ({ product }) => {
+export const ProductCard = ({ product, eager = false }) => {
   const {
     formatPrice,
     addToCart
@@ -38,7 +38,8 @@ export const ProductCard = ({ product }) => {
             srcSet={getProductSrcSet(product.image)}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'high' : 'auto'}
             decoding="async"
             className={`w-full h-full object-cover object-center transition-all duration-500 ease-out ${
               hoverImage ? 'group-hover:opacity-0 group-hover:scale-105' : 'group-hover:scale-105'

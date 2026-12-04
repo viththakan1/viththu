@@ -5,6 +5,7 @@ import { ProductCard } from '../components/common/ProductCard';
 import { ProductBarcode } from '../components/common/ProductBarcode';
 import { ProductDetailSkeleton } from '../components/common/ProductSkeleton';
 import { optimizeProductImage, getProductSrcSet } from '../utils/imageOptimizer';
+import { proxyImageUrl } from '../utils/imageProxy';
 import { createSlug, toSlug, getBrandPath, getCategoryPath } from '../utils/productUrl';
 import { SEO } from '../components/common/SEO';
 import { api } from '../services/api';
@@ -417,11 +418,30 @@ export const ProductDetailPage = () => {
     ? (product.seoDescription || `${cleanDescription} - Rs. ${formattedPrice}. 100% Authentic ${brandName} with Islandwide Cash on Delivery in Sri Lanka at HaveItAll.lk.`)
     : 'Shop 100% authentic global skincare, cosmetics, and supplements at HaveItAll.lk with islandwide Cash on Delivery in Sri Lanka.';
 
+  const rawProductGallery = product
+    ? [product.image, ...(Array.isArray(product.images) ? product.images : [])].filter(
+        img => img && typeof img === 'string' && !img.startsWith('data:') && !img.startsWith('blob:')
+      )
+    : [];
+  const proxiedProductImages = Array.from(
+    new Set(rawProductGallery.map(img => proxyImageUrl(img, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' })))
+  );
+  const primarySeoImage = proxiedProductImages[0] || 'https://haveitall.lk/haveitall-logo.png';
+
+  const productSpecificReviews = product
+    ? reviews.filter(r =>
+        r && (
+          (product.id && String(r.productId || '') === String(product.id)) ||
+          (product._id && String(r.productId || '') === String(product._id))
+        )
+      )
+    : [];
+
   const productSchema = product ? {
     '@context': 'https://schema.org/',
     '@type': 'Product',
     name: product.name,
-    image: Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image],
+    image: proxiedProductImages.length > 0 ? proxiedProductImages : [primarySeoImage],
     description: product.description || seoDescription,
     sku: String(product.barcode || product.id || canonicalSlug),
     mpn: String(product.barcode || product.id || canonicalSlug),
@@ -440,8 +460,77 @@ export const ProductDetailPage = () => {
       seller: {
         '@type': 'Organization',
         name: 'HaveItAll.lk'
+      },
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingRate: {
+          '@type': 'MonetaryAmount',
+          value: '350',
+          currency: 'LKR'
+        },
+        shippingDestination: {
+          '@type': 'DefinedRegion',
+          addressCountry: 'LK'
+        },
+        deliveryTime: {
+          '@type': 'ShippingDeliveryTime',
+          handlingTime: {
+            '@type': 'QuantitativeValue',
+            minValue: 0,
+            maxValue: 1,
+            unitCode: 'DAY'
+          },
+          transitTime: {
+            '@type': 'QuantitativeValue',
+            minValue: 2,
+            maxValue: 4,
+            unitCode: 'DAY'
+          }
+        }
+      },
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'LK',
+        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        merchantReturnDays: 7,
+        returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/FreeReturn'
       }
-    }
+    },
+    ...(productSpecificReviews.length > 0 ? {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: (
+          productSpecificReviews.reduce((acc, r) => acc + Number(r.rating || 5), 0) / productSpecificReviews.length
+        ).toFixed(1),
+        reviewCount: String(productSpecificReviews.length),
+        bestRating: '5',
+        worstRating: '1'
+      },
+      review: productSpecificReviews.slice(0, 10).map(r => ({
+        '@type': 'Review',
+        author: {
+          '@type': 'Person',
+          name: r.author || 'Verified Customer'
+        },
+        reviewRating: {
+          '@type': 'Rating',
+          ratingValue: String(r.rating || 5),
+          bestRating: '5',
+          worstRating: '1'
+        },
+        reviewBody: r.comment || '',
+        ...(r.date ? { datePublished: String(r.date).split('T')[0] } : {})
+      }))
+    } : (Number(product.reviews || 0) > 0 && Number(product.rating || 0) > 0 ? {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: String(product.rating),
+        reviewCount: String(product.reviews),
+        bestRating: '5',
+        worstRating: '1'
+      }
+    } : {}))
   } : null;
 
   return (
@@ -450,7 +539,9 @@ export const ProductDetailPage = () => {
         title={seoTitle}
         description={seoDescription}
         canonical={canonicalUrl}
-        image={product?.image}
+        image={primarySeoImage}
+        imageWidth="1000"
+        imageHeight="1000"
         type="product"
         productPrice={product?.price}
         schema={productSchema}
@@ -573,6 +664,7 @@ export const ProductDetailPage = () => {
                   srcSet={getProductSrcSet(selectedImage || product.image)}
                   sizes="(max-width: 1024px) 100vw, 50vw"
                   alt={`${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`}
+                  loading="eager"
                   decoding="async"
                   fetchPriority="high"
                   className="w-full h-full object-contain block cursor-zoom-in select-none"

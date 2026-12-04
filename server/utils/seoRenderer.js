@@ -1,4 +1,5 @@
 import { toSlug, createSlug, isCleanSlug } from './slug.js';
+import { toCanonicalProxiedImageUrl } from './imageUrl.js';
 import { INITIAL_PRODUCTS, INITIAL_BRANDS, INITIAL_CATEGORIES } from '../../src/data/initialData.js';
 
 const SITE_URL = 'https://haveitall.lk';
@@ -36,29 +37,29 @@ export const replaceRootContent = (html, content) => {
 
 /**
  * Rewrites any external image URL to use HaveItAll's first-party image proxy endpoint
+ * with automatic Amazon _SL1500_ high-resolution normalization.
  */
 export const toProxiedImageUrl = (url) => {
-  if (!url || typeof url !== 'string' || !url.trim()) return `${SITE_URL}/haveitall-logo.png`;
-  const trimmed = url.trim();
-  // Do NOT return raw base64 data URIs for public image discovery or schema
-  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
-    return `${SITE_URL}/haveitall-logo.png`;
-  }
-  if (trimmed.startsWith(SITE_URL)) return trimmed;
-  if (trimmed.startsWith('/')) return `${SITE_URL}${trimmed}`;
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return `${SITE_URL}/api/image-proxy?url=${encodeURIComponent(trimmed)}`;
-  }
-  return `${SITE_URL}/haveitall-logo.png`;
+  return toCanonicalProxiedImageUrl(url, {
+    siteUrl: SITE_URL,
+    fallback: `${SITE_URL}/haveitall-logo.png`
+  });
 };
 
 /**
- * Generates SEO-compliant robots.txt content with AI search engine declarations
+ * Generates SEO-compliant robots.txt content with Googlebot-Image & AI search engine declarations
  */
 export const generateRobotsTxt = () => {
   return `# HaveItAll.lk - 100% Authentic Skincare, Supplements & Cosmetics in Sri Lanka
 User-agent: *
 Allow: /
+Allow: /api/image-proxy
+Allow: /image-proxy
+Allow: /product/
+Allow: /brand/
+Allow: /category/
+Allow: /shop
+Allow: /sitemap.xml
 Disallow: /admin
 Disallow: /admin/
 Disallow: /vendor
@@ -67,9 +68,34 @@ Disallow: /dropshipper
 Disallow: /dropshipper/
 Disallow: /api/
 
+# Google Search & Googlebot-Image explicit image crawling permission
+User-agent: Googlebot
+Allow: /
+Allow: /api/image-proxy
+Allow: /image-proxy
+Disallow: /admin
+Disallow: /vendor
+Disallow: /dropshipper
+Disallow: /api/
+
+User-agent: Googlebot-Image
+Allow: /
+Allow: /api/image-proxy
+Allow: /image-proxy
+Allow: /product/
+Allow: /brand/
+Allow: /category/
+Allow: /shop
+Allow: /images/
+Disallow: /admin
+Disallow: /vendor
+Disallow: /dropshipper
+Disallow: /api/
+
 # Explicitly Allow AI Search Engines and Conversational Discovery Agents
 User-agent: GPTBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -77,6 +103,7 @@ Disallow: /api/
 
 User-agent: OAI-SearchBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -87,6 +114,7 @@ Allow: /
 
 User-agent: ClaudeBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -94,6 +122,7 @@ Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -101,6 +130,7 @@ Disallow: /api/
 
 User-agent: Applebot-Extended
 Allow: /
+Allow: /api/image-proxy
 Disallow: /admin
 Disallow: /vendor
 Disallow: /dropshipper
@@ -173,14 +203,29 @@ export const generateSitemapXml = (dbProducts = [], dbBrands = [], dbCategories 
     ? dbProducts
     : INITIAL_PRODUCTS;
 
+  const isUsableImage = (img) => {
+    if (!img || typeof img !== 'string') return false;
+    const trimmed = img.trim();
+    if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return false;
+    if (trimmed.includes('placeholder-product') || trimmed.includes('placeholder-brand') || trimmed.includes('placeholder-banner')) return false;
+    return trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/');
+  };
+
   sourceProducts.filter(isEligibleProduct).forEach(p => {
     const slug = p.slug || toSlug(p.name || p.title);
     if (slug) {
+      const gallery = [
+        p.image,
+        ...(Array.isArray(p.images) ? p.images : [])
+      ].filter(isUsableImage);
       productMap.set(slug, {
         slug,
         name: p.name || p.title,
         brand: p.brand || 'HaveItAll',
-        image: p.image || (Array.isArray(p.images) && p.images[0]) || '',
+        category: p.category || '',
+        subCategories: Array.isArray(p.subCategories) ? p.subCategories : [],
+        image: gallery[0] || '',
+        images: Array.from(new Set(gallery)),
         updatedAt: p.updatedAt || p.createdAt || today
       });
     }
@@ -197,6 +242,8 @@ export const generateSitemapXml = (dbProducts = [], dbBrands = [], dbCategories 
       brandMap.set(slug, {
         slug,
         name: b.name,
+        logo: b.logo || '',
+        banner: b.banner || '',
         updatedAt: b.updatedAt || b.createdAt || today
       });
     }
@@ -210,6 +257,8 @@ export const generateSitemapXml = (dbProducts = [], dbBrands = [], dbCategories 
         brandMap.set(slug, {
           slug,
           name: p.brand,
+          logo: '',
+          banner: '',
           updatedAt: p.updatedAt || p.createdAt || today
         });
       }
@@ -227,6 +276,7 @@ export const generateSitemapXml = (dbProducts = [], dbBrands = [], dbCategories 
       categoryMap.set(slug, {
         slug,
         name: c.name,
+        image: c.image || '',
         updatedAt: c.updatedAt || c.createdAt || today
       });
     }
@@ -240,11 +290,14 @@ export const generateSitemapXml = (dbProducts = [], dbBrands = [], dbCategories 
         categoryMap.set(slug, {
           slug,
           name: p.category,
+          image: '',
           updatedAt: p.updatedAt || p.createdAt || today
         });
       }
     }
   });
+
+  const allMappedProducts = Array.from(productMap.values());
 
   const staticUrls = [
     { loc: `${SITE_URL}/`, lastmod: today, priority: '1.0', changefreq: 'daily' },
@@ -258,35 +311,72 @@ export const generateSitemapXml = (dbProducts = [], dbBrands = [], dbCategories 
     { loc: `${SITE_URL}/contact`, lastmod: today, priority: '0.5', changefreq: 'monthly' },
   ];
 
-  const categoryUrls = Array.from(categoryMap.values()).map(cat => ({
-    loc: `${SITE_URL}/category/${cat.slug || toSlug(cat.name)}`,
-    lastmod: formatDate(cat.updatedAt),
-    priority: '0.8',
-    changefreq: 'weekly',
-  }));
+  const categoryUrls = Array.from(categoryMap.values()).map(cat => {
+    const catSlug = cat.slug || toSlug(cat.name);
+    const normCat = normalizeString(cat.name);
+    const topCatProd = allMappedProducts.find(p =>
+      normalizeString(p.category) === normCat ||
+      toSlug(p.category) === catSlug ||
+      p.subCategories.some(sub => normalizeString(sub) === normCat || toSlug(sub) === catSlug)
+    );
+    const rawImg = isUsableImage(cat.image) ? cat.image : (topCatProd?.image || '');
+    const images = rawImg
+      ? [{ loc: toProxiedImageUrl(rawImg), title: `${cat.name} Products in Sri Lanka - HaveItAll.lk` }]
+      : [];
+    return {
+      loc: `${SITE_URL}/category/${catSlug}`,
+      lastmod: formatDate(cat.updatedAt),
+      priority: '0.8',
+      changefreq: 'weekly',
+      images
+    };
+  });
 
-  const brandUrls = Array.from(brandMap.values()).map(brand => ({
-    loc: `${SITE_URL}/brand/${brand.slug || toSlug(brand.name)}`,
-    lastmod: formatDate(brand.updatedAt),
-    priority: '0.8',
-    changefreq: 'weekly',
-  }));
+  const brandUrls = Array.from(brandMap.values()).map(brand => {
+    const brandSlug = brand.slug || toSlug(brand.name);
+    const normBrand = normalizeString(brand.name);
+    const topBrandProd = allMappedProducts.find(p =>
+      normalizeString(p.brand) === normBrand || toSlug(p.brand) === brandSlug
+    );
+    const rawImg = isUsableImage(brand.logo)
+      ? brand.logo
+      : (isUsableImage(brand.banner) ? brand.banner : (topBrandProd?.image || ''));
+    const images = rawImg
+      ? [{ loc: toProxiedImageUrl(rawImg), title: `${brand.name} Official Products Sri Lanka - HaveItAll.lk` }]
+      : [];
+    return {
+      loc: `${SITE_URL}/brand/${brandSlug}`,
+      lastmod: formatDate(brand.updatedAt),
+      priority: '0.8',
+      changefreq: 'weekly',
+      images
+    };
+  });
 
-  const productUrls = Array.from(productMap.values()).map(product => {
+  const productUrls = allMappedProducts.map(product => {
     const canonicalSlug = product.slug || toSlug(product.name);
-    const validImage = (product.image && typeof product.image === 'string' && (product.image.startsWith('http') || product.image.startsWith('/')))
-      ? {
-          loc: toProxiedImageUrl(product.image),
-          title: `${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`
-        }
-      : null;
+    const proxiedSet = new Set();
+    const images = [];
+    (product.images || []).forEach((img, idx) => {
+      if (!isUsableImage(img)) return;
+      const proxied = toProxiedImageUrl(img);
+      if (proxied && !proxiedSet.has(proxied)) {
+        proxiedSet.add(proxied);
+        images.push({
+          loc: proxied,
+          title: idx === 0
+            ? `${product.name} - ${product.brand || 'HaveItAll'} Sri Lanka`
+            : `${product.name} - ${product.brand || 'HaveItAll'} View ${idx + 1}`
+        });
+      }
+    });
 
     return {
       loc: `${SITE_URL}/product/${canonicalSlug}`,
       lastmod: formatDate(product.updatedAt),
       priority: '0.9',
       changefreq: 'daily',
-      image: validImage
+      images
     };
   });
 
@@ -300,11 +390,15 @@ export const generateSitemapXml = (dbProducts = [], dbBrands = [], dbCategories 
     xml += `    <lastmod>${u.lastmod || today}</lastmod>\n`;
     xml += `    <changefreq>${u.changefreq}</changefreq>\n`;
     xml += `    <priority>${u.priority}</priority>\n`;
-    if (u.image && u.image.loc) {
-      xml += '    <image:image>\n';
-      xml += `      <image:loc>${escapeXml(u.image.loc)}</image:loc>\n`;
-      xml += `      <image:title>${escapeXml(u.image.title || '')}</image:title>\n`;
-      xml += '    </image:image>\n';
+    if (Array.isArray(u.images)) {
+      u.images.forEach(img => {
+        if (img && img.loc) {
+          xml += '    <image:image>\n';
+          xml += `      <image:loc>${escapeXml(img.loc)}</image:loc>\n`;
+          xml += `      <image:title>${escapeXml(img.title || '')}</image:title>\n`;
+          xml += '    </image:image>\n';
+        }
+      });
     }
     xml += '  </url>\n';
   });
@@ -468,7 +562,17 @@ export const findCategory = (nameOrSlug, dbCategories = [], dbProducts = []) => 
 /**
  * Injects or replaces SEO metadata, OpenGraph, Canonical, Schema.org JSON-LD and pre-rendered semantic HTML
  */
-export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], categories = [] } = {}) => {
+export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], categories = [], reviews = [] } = {}) => {
+  const effectiveCatalogProducts = (Array.isArray(products) && products.length > 0)
+    ? products
+    : INITIAL_PRODUCTS;
+  const isUsableImg = (img) => {
+    if (!img || typeof img !== 'string') return false;
+    const t = img.trim();
+    if (!t || t.startsWith('data:') || t.startsWith('blob:')) return false;
+    if (t.includes('placeholder-product') || t.includes('placeholder-brand') || t.includes('placeholder-banner')) return false;
+    return true;
+  };
   const cleanPath = pathname.split('?')[0].replace(/\/+$/, '') || '/';
 
   // 1. Check legacy typo department redirects (HTTP 301)
@@ -527,78 +631,128 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       : `${product.name} | Buy Online in Sri Lanka | HaveItAll.lk`;
     const description = product.seoDescription || `${shortDesc} - Rs. ${formattedPrice}. 100% Authentic ${brandName} with Islandwide Cash on Delivery in Sri Lanka at HaveItAll.lk.`;
     const canonicalUrl = `${SITE_URL}/product/${canonicalSlug}`;
-    const rawImage = product.image || (Array.isArray(product.images) && product.images[0]) || '';
-    const imageUrl = toProxiedImageUrl(rawImage);
-    const allImages = (Array.isArray(product.images) && product.images.length > 0)
-      ? product.images.map(img => toProxiedImageUrl(img))
-      : [imageUrl];
+    const rawGallery = [
+      product.image,
+      ...(Array.isArray(product.images) ? product.images : [])
+    ].filter(isUsableImg);
+    const dedupedProxied = Array.from(new Set(rawGallery.map(img => toProxiedImageUrl(img))));
+    const safeImages = dedupedProxied.length > 0 ? dedupedProxied : [`${SITE_URL}/haveitall-logo.png`];
+    const imageUrl = safeImages[0];
     const formulation = product.formulation || product.fabric || 'Standard Formulation';
 
-    const validImages = allImages.filter(img => img && !img.startsWith('data:'));
-    const safeImages = validImages.length > 0 ? validImages : [`${SITE_URL}/haveitall-logo.png`];
+    // Collect real product reviews if present (avoid sitewide 'general' reviews leaking onto unreviewed SKUs unless matched)
+    const productIdStr = String(product.id || '');
+    const productMongoIdStr = String(product._id || '');
+    const matchedReviews = (Array.isArray(reviews) ? reviews : []).filter(r =>
+      r && (
+        (productIdStr && String(r.productId || '') === productIdStr) ||
+        (productMongoIdStr && String(r.productId || '') === productMongoIdStr)
+      )
+    );
+    const fallbackReviewCount = Number(product.reviews || 0);
+    const fallbackRatingValue = Number(product.rating || 0);
+
+    const productSchemaNode = {
+      "@type": "Product",
+      "name": product.name,
+      "image": safeImages,
+      "description": product.description || description,
+      "sku": String(product.barcode || product.id || canonicalSlug),
+      "mpn": String(product.barcode || product.id || canonicalSlug),
+      "brand": {
+        "@type": "Brand",
+        "name": brandName
+      },
+      "offers": {
+        "@type": "Offer",
+        "url": canonicalUrl,
+        "priceCurrency": "LKR",
+        "price": Number(product.price || 0),
+        "priceValidUntil": "2027-12-31",
+        "itemCondition": "https://schema.org/NewCondition",
+        "availability": product.inStock !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        "seller": {
+          "@type": "Organization",
+          "name": "HaveItAll.lk"
+        },
+        "shippingDetails": {
+          "@type": "OfferShippingDetails",
+          "shippingRate": {
+            "@type": "MonetaryAmount",
+            "value": "350",
+            "currency": "LKR"
+          },
+          "shippingDestination": {
+            "@type": "DefinedRegion",
+            "addressCountry": "LK"
+          },
+          "deliveryTime": {
+            "@type": "ShippingDeliveryTime",
+            "handlingTime": {
+              "@type": "QuantitativeValue",
+              "minValue": 0,
+              "maxValue": 1,
+              "unitCode": "DAY"
+            },
+            "transitTime": {
+              "@type": "QuantitativeValue",
+              "minValue": 2,
+              "maxValue": 4,
+              "unitCode": "DAY"
+            }
+          }
+        },
+        "hasMerchantReturnPolicy": {
+          "@type": "MerchantReturnPolicy",
+          "applicableCountry": "LK",
+          "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+          "merchantReturnDays": 7,
+          "returnMethod": "https://schema.org/ReturnByMail",
+          "returnFees": "https://schema.org/FreeReturn"
+        }
+      }
+    };
+
+    if (matchedReviews.length > 0) {
+      const avgRating = (
+        matchedReviews.reduce((acc, r) => acc + Number(r.rating || 5), 0) / matchedReviews.length
+      ).toFixed(1);
+      productSchemaNode.aggregateRating = {
+        "@type": "AggregateRating",
+        "ratingValue": avgRating,
+        "reviewCount": String(matchedReviews.length),
+        "bestRating": "5",
+        "worstRating": "1"
+      };
+      productSchemaNode.review = matchedReviews.slice(0, 10).map(r => ({
+        "@type": "Review",
+        "author": {
+          "@type": "Person",
+          "name": r.author || 'Verified Customer'
+        },
+        "reviewRating": {
+          "@type": "Rating",
+          "ratingValue": String(r.rating || 5),
+          "bestRating": "5",
+          "worstRating": "1"
+        },
+        "reviewBody": r.comment || '',
+        ...(r.date ? { "datePublished": String(r.date).split('T')[0] } : {})
+      }));
+    } else if (fallbackReviewCount > 0 && fallbackRatingValue > 0) {
+      productSchemaNode.aggregateRating = {
+        "@type": "AggregateRating",
+        "ratingValue": String(fallbackRatingValue),
+        "reviewCount": String(fallbackReviewCount),
+        "bestRating": "5",
+        "worstRating": "1"
+      };
+    }
 
     const schemaOrg = {
       "@context": "https://schema.org",
       "@graph": [
-        {
-          "@type": "Product",
-          "name": product.name,
-          "image": safeImages,
-          "description": product.description || description,
-          "sku": String(product.barcode || product.id || canonicalSlug),
-          "brand": {
-            "@type": "Brand",
-            "name": brandName
-          },
-          "offers": {
-            "@type": "Offer",
-            "url": canonicalUrl,
-            "priceCurrency": "LKR",
-            "price": Number(product.price || 0),
-            "priceValidUntil": "2027-12-31",
-            "itemCondition": "https://schema.org/NewCondition",
-            "availability": product.inStock !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-            "seller": {
-              "@type": "Organization",
-              "name": "HaveItAll.lk"
-            },
-            "shippingDetails": {
-              "@type": "OfferShippingDetails",
-              "shippingRate": {
-                "@type": "MonetaryAmount",
-                "value": "350",
-                "currency": "LKR"
-              },
-              "shippingDestination": {
-                "@type": "DefinedRegion",
-                "addressCountry": "LK"
-              },
-              "deliveryTime": {
-                "@type": "ShippingDeliveryTime",
-                "handlingTime": {
-                  "@type": "QuantitativeValue",
-                  "minValue": 0,
-                  "maxValue": 1,
-                  "unitCode": "DAY"
-                },
-                "transitTime": {
-                  "@type": "QuantitativeValue",
-                  "minValue": 2,
-                  "maxValue": 4,
-                  "unitCode": "DAY"
-                }
-              }
-            },
-            "hasMerchantReturnPolicy": {
-              "@type": "MerchantReturnPolicy",
-              "applicableCountry": "LK",
-              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
-              "merchantReturnDays": 7,
-              "returnMethod": "https://schema.org/ReturnByMail",
-              "returnFees": "https://schema.org/FreeReturn"
-            }
-          }
-        },
+        productSchemaNode,
         {
           "@type": "BreadcrumbList",
           "itemListElement": [
@@ -641,7 +795,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         </nav>
         <article style="display:flex;flex-wrap:wrap;gap:32px;">
           <div style="flex:1;min-width:300px;max-width:480px;">
-            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" style="width:100%;height:auto;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
+            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)} - ${escapeHtml(brandName)} Sri Lanka" width="1000" height="1000" loading="eager" fetchpriority="high" decoding="async" style="width:100%;height:auto;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,0.06);" />
           </div>
           <div style="flex:1;min-width:320px;">
             <div style="font-size:14px;color:#00838f;font-weight:700;text-transform:uppercase;margin-bottom:6px;">
@@ -686,6 +840,8 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       description,
       canonicalUrl,
       imageUrl,
+      imageWidth: '1000',
+      imageHeight: '1000',
       type: 'product',
       price: product.price,
       schemaOrg,
@@ -734,7 +890,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     // Filter all active published products belonging to this brand (space-normalized match)
     const normBrandName = normalizeString(brand.name);
     const normBrandSlug = normalizeString(canonicalSlug);
-    const brandProducts = products.filter(p => {
+    const brandProducts = effectiveCatalogProducts.filter(p => {
       if (!p || p.isDeleted === true || p.status === 'inactive') return false;
       const pBrand = p.brand || '';
       const normPBrand = normalizeString(pBrand);
@@ -750,9 +906,11 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const title = `Buy ${brand.name} Products in Sri Lanka | 100% Authentic | HaveItAll.lk`;
     const description = `Shop 100% authentic ${brand.name} products in Sri Lanka at HaveItAll.lk. Showing ${formattedCount} verified products with islandwide Cash on Delivery (COD) & fast delivery guaranteed.`;
     const canonicalUrl = `${SITE_URL}/brand/${canonicalSlug}`;
-    const rawBrandImage = brand.logo || (brandProducts[0]?.image) || '';
+    const validBrandLogo = isUsableImg(brand.logo) ? brand.logo : '';
+    const firstBrandProductImage = brandProducts.map(p => p.image || (Array.isArray(p.images) && p.images[0]) || '').find(isUsableImg) || '';
+    const rawBrandImage = validBrandLogo || firstBrandProductImage;
     const imageUrl = toProxiedImageUrl(rawBrandImage);
-    const brandLogoUrl = brand.logo ? toProxiedImageUrl(brand.logo) : '';
+    const brandLogoUrl = validBrandLogo ? toProxiedImageUrl(validBrandLogo) : '';
 
     // ItemList schema elements for every brand product
     const itemListElements = brandProducts.map((p, idx) => {
@@ -836,18 +994,19 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
     // Pre-rendered HTML product cards
     const productCardsHtml = brandProducts.length > 0
-      ? brandProducts.map(p => {
+      ? brandProducts.map((p, idx) => {
           const pSlug = p.slug || toSlug(p.name || p.title || p.id);
           const pUrl = `/product/${pSlug}`;
           const pRawImage = p.image || (Array.isArray(p.images) && p.images[0]) || '';
           const pImage = toProxiedImageUrl(pRawImage);
           const formattedPrice = Number(p.price || 0).toLocaleString('en-LK');
           const inStock = p.inStock !== false;
+          const loadAttr = idx < 4 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
           return `
             <article class="ssr-product-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);display:flex;flex-direction:column;">
               <a href="${pUrl}" style="text-decoration:none;color:inherit;display:block;">
                 <div style="width:100%;aspect-ratio:3/4;background:#f8fafc;overflow:hidden;position:relative;">
-                  <img src="${escapeHtml(pImage)}" alt="${escapeHtml(p.name)} - ${escapeHtml(brand.name)} Sri Lanka" style="width:100%;height:100%;object-fit:cover;" loading="lazy" />
+                  <img src="${escapeHtml(pImage)}" alt="${escapeHtml(p.name)} - ${escapeHtml(brand.name)} Sri Lanka" style="width:100%;height:100%;object-fit:cover;" ${loadAttr} decoding="async" />
                 </div>
                 <div style="padding:14px;">
                   <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#00838f;margin-bottom:4px;">${escapeHtml(p.category || brand.name)}</div>
@@ -921,6 +1080,8 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       description,
       canonicalUrl,
       imageUrl,
+      imageWidth: '1000',
+      imageHeight: '1000',
       type: 'website',
       schemaOrg,
       initialData: initialDataPayload
@@ -946,7 +1107,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const normCatSlug = normalizeString(cleanCategorySlug);
 
     // Filter all active published products belonging to this category
-    const categoryProducts = products.filter(p => {
+    const categoryProducts = effectiveCatalogProducts.filter(p => {
       if (!p || p.isDeleted === true || p.status === 'inactive') return false;
       const pCat = p.category || '';
       const normPCat = normalizeString(pCat);
@@ -963,8 +1124,9 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const title = `Buy ${categoryName} Products Online in Sri Lanka | HaveItAll.lk`;
     const description = `Shop 100% authentic ${categoryName} in Sri Lanka at HaveItAll.lk. Showing ${formattedCount} products with islandwide Cash on Delivery across Sri Lanka.`;
     const canonicalUrl = `${SITE_URL}/category/${cleanCategorySlug}`;
-    const rawCatImage = categoryProducts[0]?.image || '';
-    const imageUrl = toProxiedImageUrl(rawCatImage);
+    const validCatImage = isUsableImg(category?.image) ? category.image : '';
+    const topCatProdImg = categoryProducts.map(p => p.image || (Array.isArray(p.images) && p.images[0]) || '').find(isUsableImg) || '';
+    const imageUrl = toProxiedImageUrl(validCatImage || topCatProdImg);
 
     // ItemList schema elements for every category product
     const itemListElements = categoryProducts.map((p, idx) => {
@@ -1042,18 +1204,19 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
     // Pre-rendered HTML product cards
     const productCardsHtml = categoryProducts.length > 0
-      ? categoryProducts.map(p => {
+      ? categoryProducts.map((p, idx) => {
           const pSlug = p.slug || toSlug(p.name || p.title || p.id);
           const pUrl = `/product/${pSlug}`;
           const pRawImage = p.image || (Array.isArray(p.images) && p.images[0]) || '';
           const pImage = toProxiedImageUrl(pRawImage);
           const formattedPrice = Number(p.price || 0).toLocaleString('en-LK');
           const inStock = p.inStock !== false;
+          const loadAttr = idx < 4 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
           return `
             <article class="ssr-product-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);display:flex;flex-direction:column;">
               <a href="${pUrl}" style="text-decoration:none;color:inherit;display:block;">
                 <div style="width:100%;aspect-ratio:3/4;background:#f8fafc;overflow:hidden;position:relative;">
-                  <img src="${escapeHtml(pImage)}" alt="${escapeHtml(p.name)} - ${escapeHtml(p.brand || 'HaveItAll')} Sri Lanka" style="width:100%;height:100%;object-fit:cover;" loading="lazy" />
+                  <img src="${escapeHtml(pImage)}" alt="${escapeHtml(p.name)} - ${escapeHtml(p.brand || 'HaveItAll')} Sri Lanka" style="width:100%;height:100%;object-fit:cover;" ${loadAttr} decoding="async" />
                 </div>
                 <div style="padding:14px;">
                   <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#00838f;margin-bottom:4px;">${escapeHtml(p.brand || categoryName)}</div>
@@ -1116,6 +1279,8 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       description,
       canonicalUrl,
       imageUrl,
+      imageWidth: '1000',
+      imageHeight: '1000',
       type: 'website',
       schemaOrg,
       initialData: initialDataPayload
@@ -1126,18 +1291,19 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
   }
 
   // Helper to build product card markup
-  const buildProductCard = (p) => {
+  const buildProductCard = (p, idx = 99) => {
     const pSlug = p.slug || toSlug(p.name || p.title || p.id);
     const pUrl = `/product/${pSlug}`;
     const pRawImage = p.image || (Array.isArray(p.images) && p.images[0]) || '';
     const pImage = toProxiedImageUrl(pRawImage);
     const formattedPrice = Number(p.price || 0).toLocaleString('en-LK');
     const inStock = p.inStock !== false;
+    const loadAttr = idx < 4 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
     return `
       <article class="ssr-product-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);display:flex;flex-direction:column;">
         <a href="${pUrl}" style="text-decoration:none;color:inherit;display:block;">
           <div style="width:100%;aspect-ratio:3/4;background:#f8fafc;overflow:hidden;position:relative;">
-            <img src="${escapeHtml(pImage)}" alt="${escapeHtml(p.name)} - ${escapeHtml(p.brand || 'HaveItAll')} Sri Lanka" style="width:100%;height:100%;object-fit:cover;" loading="lazy" />
+            <img src="${escapeHtml(pImage)}" alt="${escapeHtml(p.name)} - ${escapeHtml(p.brand || 'HaveItAll')} Sri Lanka" style="width:100%;height:100%;object-fit:cover;" ${loadAttr} decoding="async" />
           </div>
           <div style="padding:14px;">
             <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#00838f;margin-bottom:4px;">${escapeHtml(p.brand || p.category || 'HaveItAll')}</div>
@@ -1167,7 +1333,66 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const title = 'Online Beauty, Skincare, Cosmetics & Health Supplements Store Sri Lanka | HaveItAll.lk';
     const description = 'Browse 100% authentic skincare, health supplements, cosmetics, and beauty appliances at HaveItAll.lk. Islandwide Cash on Delivery across Sri Lanka.';
     const canonicalUrl = `${SITE_URL}/shop`;
-    const cards = activeProducts.map(buildProductCard).join('');
+    const firstShopImage = activeProducts.map(p => p.image || (Array.isArray(p.images) && p.images[0]) || '').find(isUsableImg) || '';
+    const imageUrl = toProxiedImageUrl(firstShopImage);
+    const cards = activeProducts.map((p, idx) => buildProductCard(p, idx)).join('');
+
+    const shopItemListElements = activeProducts.slice(0, 60).map((p, idx) => {
+      const pSlug = p.slug || toSlug(p.name || p.title || p.id);
+      const pUrl = `${SITE_URL}/product/${pSlug}`;
+      const pRawImage = p.image || (Array.isArray(p.images) && p.images[0]) || '';
+      const pImage = toProxiedImageUrl(pRawImage);
+      return {
+        "@type": "ListItem",
+        "position": idx + 1,
+        "item": {
+          "@type": "Product",
+          "name": p.name || p.title,
+          "url": pUrl,
+          "image": pImage,
+          "description": p.description ? p.description.slice(0, 160) : `${p.name} on HaveItAll.lk`,
+          "sku": String(p.barcode || p.id || pSlug),
+          "brand": {
+            "@type": "Brand",
+            "name": p.brand || 'HaveItAll'
+          },
+          "offers": {
+            "@type": "Offer",
+            "url": pUrl,
+            "priceCurrency": "LKR",
+            "price": Number(p.price || 0),
+            "availability": p.inStock !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            "itemCondition": "https://schema.org/NewCondition"
+          }
+        }
+      };
+    });
+
+    const schemaOrg = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "CollectionPage",
+          "@id": canonicalUrl,
+          "name": title,
+          "description": description,
+          "url": canonicalUrl,
+          "numberOfItems": activeProducts.length,
+          "mainEntity": {
+            "@type": "ItemList",
+            "numberOfItems": activeProducts.length,
+            "itemListElement": shopItemListElements
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL },
+            { "@type": "ListItem", "position": 2, "name": "Shop", "item": canonicalUrl }
+          ]
+        }
+      ]
+    };
 
     const semanticContent = `
       <main class="ssr-shop-container" style="max-width:1280px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
@@ -1198,7 +1423,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       title,
       description,
       canonicalUrl,
-      type: 'website'
+      imageUrl,
+      imageWidth: '1000',
+      imageHeight: '1000',
+      type: 'website',
+      schemaOrg,
+      initialData: {
+        type: 'shop',
+        products: activeProducts.slice(0, 60)
+      }
     });
     html = replaceRootContent(html, semanticContent);
     return { html, status: 200 };
@@ -1214,7 +1447,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const title = 'Buy 100% Authentic Skincare & Cosmetics in Sri Lanka | HaveItAll.lk';
     const description = 'Shop genuine global skincare, face serums, sunscreens, moisturizers & cosmetics in Sri Lanka. Islandwide Cash on Delivery (COD) & fast delivery guaranteed.';
     const canonicalUrl = `${SITE_URL}/cosmetics`;
-    const cards = (cosmeticProducts.length > 0 ? cosmeticProducts : activeProducts).map(buildProductCard).join('');
+    const cards = (cosmeticProducts.length > 0 ? cosmeticProducts : activeProducts).map((p, idx) => buildProductCard(p, idx)).join('');
 
     const semanticContent = `
       <main class="ssr-department-container" style="max-width:1280px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
@@ -1289,7 +1522,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
   // 8. Homepage Pre-Rendering (cleanPath === '/')
   if (cleanPath === '/') {
     const featuredProds = activeProducts.slice(0, 16);
-    const featuredCards = featuredProds.map(buildProductCard).join('');
+    const featuredCards = featuredProds.map((p, idx) => buildProductCard(p, idx)).join('');
     const brandPills = activeBrands.slice(0, 10).map(b => {
       const bSlug = b.slug || toSlug(b.name);
       return `<a href="/brand/${bSlug}" style="display:inline-block;padding:8px 16px;background:#f0fdfa;border:1px solid #ccfbf1;color:#0f766e;border-radius:20px;text-decoration:none;font-weight:700;font-size:13px;">${escapeHtml(b.name)}</a>`;
@@ -1409,7 +1642,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 /**
  * Replaces or injects head tags (<title>, <meta description>, canonical link, OpenGraph, JSON-LD, Robots)
  */
-function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, type = 'website', price, schemaOrg, robots, initialData }) {
+function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, imageWidth, imageHeight, type = 'website', price, schemaOrg, robots, initialData }) {
   let out = html;
 
   if (title) {
@@ -1458,6 +1691,20 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, type
   if (imageUrl) {
     out = out.replace(/<meta\s+property=["']og:image["'].*?>/i, `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`);
     out = out.replace(/<meta\s+name=["']twitter:image["'].*?>/i, `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`);
+    if (imageWidth) {
+      if (/<meta\s+property=["']og:image:width["'].*?>/i.test(out)) {
+        out = out.replace(/<meta\s+property=["']og:image:width["'].*?>/i, `<meta property="og:image:width" content="${escapeHtml(imageWidth)}" />`);
+      } else {
+        out = out.replace('</head>', `    <meta property="og:image:width" content="${escapeHtml(imageWidth)}" />\n  </head>`);
+      }
+    }
+    if (imageHeight) {
+      if (/<meta\s+property=["']og:image:height["'].*?>/i.test(out)) {
+        out = out.replace(/<meta\s+property=["']og:image:height["'].*?>/i, `<meta property="og:image:height" content="${escapeHtml(imageHeight)}" />`);
+      } else {
+        out = out.replace('</head>', `    <meta property="og:image:height" content="${escapeHtml(imageHeight)}" />\n  </head>`);
+      }
+    }
   }
 
   if (robots) {
