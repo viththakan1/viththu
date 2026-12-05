@@ -1,9 +1,39 @@
 import express from 'express';
 import { Order } from '../models/Order.js';
+import { Setting } from '../models/Setting.js';
 import { FARDAR_CITIES_BY_DISTRICT, ALL_FARDAR_CITIES } from '../utils/fardarCities.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 
 const router = express.Router();
+
+/**
+ * Allocates a numeric Waybill Barcode Sticker Sequence & Roll Sync number
+ * from MongoDB `main_settings.waybillSettings.currentNumber` unless a valid
+ * non-API sticker roll number is already assigned.
+ */
+const allocateStickerRollWaybill = async (existingWaybill = '') => {
+  const cleanExisting = String(existingWaybill || '').trim();
+  if (cleanExisting && !/^API/i.test(cleanExisting)) {
+    return cleanExisting;
+  }
+
+  let settingDoc = await Setting.findOne({ key: 'main_settings' }).lean();
+  if (!settingDoc) {
+    settingDoc = await Setting.findOneAndUpdate(
+      { key: 'main_settings' },
+      { $set: { 'waybillSettings.currentNumber': 18666234 } },
+      { upsert: true, new: true }
+    ).lean();
+    return '18666233';
+  }
+
+  const prevDoc = await Setting.findOneAndUpdate(
+    { key: 'main_settings' },
+    { $inc: { 'waybillSettings.currentNumber': 1 } },
+    { new: false }
+  ).lean();
+  return String(prevDoc?.waybillSettings?.currentNumber || 18666233);
+};
 
 const FARDAR_CONFIG = {
   CLIENT_ID: process.env.FARDAR_CLIENT_ID || '11203',
@@ -567,17 +597,13 @@ router.post('/fardar/pickup', authenticate, requireRole('admin', 'superadmin'), 
     const isCOD = order.paymentMethod === 'Cash on Delivery' || order.paymentMethod === 'COD';
     const parcelAmount = amount !== undefined ? amount : (isCOD ? order.total : 0);
 
-    // Route to existing_waybill_api_v1.php only when explicitly requested or when a CRE/CCP pre-printed waybill ID is passed
+    // Always use the Waybill Barcode Sticker Sequence & Roll Sync number (never generate API... IDs)
     const explicitWaybillId = String(waybillId || '').trim();
-    const isExisting = Boolean(
-      useExistingWaybill ||
-      req.body.existing === true ||
-      (explicitWaybillId && (explicitWaybillId.startsWith('CRE') || explicitWaybillId.startsWith('CCP')))
-    );
+    const assignedWaybill = await allocateStickerRollWaybill(explicitWaybillId || order.waybillNumber);
 
     const fardarPayload = {
       order_id: order.id,
-      waybill_id: explicitWaybillId || String(order.waybillNumber || '').trim(),
+      waybill_id: assignedWaybill,
       parcel_weight: parcelWeight || '1',
       parcel_description: desc,
       recipient_name: order.customer,
@@ -589,9 +615,7 @@ router.post('/fardar/pickup', authenticate, requireRole('admin', 'superadmin'), 
       exchange: exchange || '0'
     };
 
-    const result = isExisting
-      ? await sendFardarExistingWaybillPickup(fardarPayload)
-      : await sendFardarNewWaybillPickup(fardarPayload);
+    const result = await sendFardarExistingWaybillPickup(fardarPayload);
 
     if (result.success) {
       order.waybillNumber = result.waybillNumber;
@@ -723,10 +747,7 @@ router.post('/fardar/batch-pickup', authenticate, requireRole('admin', 'superadm
         continue;
       }
 
-      if (order.waybillNumber && order.waybillNumber.startsWith('API')) {
-        results.push({ orderId, success: true, waybillNumber: order.waybillNumber, skipped: true });
-        continue;
-      }
+      const assignedWaybill = await allocateStickerRollWaybill(order.waybillNumber);
 
       const desc = order.products && order.products.length > 0
         ? order.products.map(p => `${p.name} x${p.qty || 1}`).join(', ')
@@ -737,6 +758,7 @@ router.post('/fardar/batch-pickup', authenticate, requireRole('admin', 'superadm
 
       const fardarPayload = {
         order_id: order.id,
+        waybill_id: assignedWaybill,
         parcel_weight: '1',
         parcel_description: desc,
         recipient_name: order.customer,
@@ -748,7 +770,7 @@ router.post('/fardar/batch-pickup', authenticate, requireRole('admin', 'superadm
       };
 
       try {
-        const result = await sendFardarPickupRequest(fardarPayload);
+        const result = await sendFardarExistingWaybillPickup(fardarPayload);
         if (result.success) {
           order.waybillNumber = result.waybillNumber;
           order.trackingNumber = result.waybillNumber;

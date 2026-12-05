@@ -7,7 +7,7 @@ import { Dropshipper } from '../models/Dropshipper.js';
 import { Coupon } from '../models/Coupon.js';
 import { authenticate, requireRole, optionalAuth } from '../utils/auth.js';
 import { checkoutLimiter } from '../utils/rateLimiter.js';
-import { sendFardarNewWaybillPickup } from './courier.js';
+import { sendFardarExistingWaybillPickup } from './courier.js';
 
 const router = express.Router();
 
@@ -259,6 +259,22 @@ router.post('/:id/arrange-delivery', authenticate, requireRole('admin', 'superad
     const nowIso = new Date().toISOString();
 
     let batchWaybill = String(manualWaybill || '').trim();
+    if (!batchWaybill || /^API/i.test(batchWaybill)) {
+      const existingClean = order.waybillNumber && !/^API/i.test(String(order.waybillNumber).trim())
+        ? String(order.waybillNumber).trim()
+        : '';
+      if (batchNumber === 1 && existingClean) {
+        batchWaybill = existingClean;
+      } else {
+        const settingDoc = await Setting.findOneAndUpdate(
+          { key: 'main_settings' },
+          { $inc: { 'waybillSettings.currentNumber': 1 } },
+          { new: false, upsert: true }
+        ).lean();
+        const nextNum = settingDoc?.waybillSettings?.currentNumber;
+        batchWaybill = nextNum ? String(nextNum) : '18666233';
+      }
+    }
 
     if (dispatchMethod === 'fardar_api') {
       const parcelDesc = selectedItems
@@ -267,8 +283,9 @@ router.post('/:id/arrange-delivery', authenticate, requireRole('admin', 'superad
       const fardarOrderId = batchNumber === 1 ? order.id : `${order.id}-P${batchNumber}`;
       const codAmount = isCod ? Math.max(0, Number(parcelTotal ?? selectedSubtotal)) : 0;
 
-      const fardarRes = await sendFardarNewWaybillPickup({
+      const fardarRes = await sendFardarExistingWaybillPickup({
         order_id: fardarOrderId,
+        waybill_id: batchWaybill,
         parcel_weight: '1',
         parcel_description: parcelDesc,
         recipient_name: order.customer,
@@ -281,21 +298,9 @@ router.post('/:id/arrange-delivery', authenticate, requireRole('admin', 'superad
       });
 
       if (!fardarRes?.success || !fardarRes?.waybillNumber) {
-        return res.status(400).json({ error: 'Fardar Express pickup booking failed.' });
+        return res.status(400).json({ error: fardarRes?.error || 'Fardar Express pickup booking failed.' });
       }
       batchWaybill = String(fardarRes.waybillNumber).trim();
-    } else if (!batchWaybill) {
-      if (batchNumber === 1 && order.waybillNumber) {
-        batchWaybill = String(order.waybillNumber).trim();
-      } else {
-        const settingDoc = await Setting.findOneAndUpdate(
-          { key: 'main_settings' },
-          { $inc: { 'waybillSettings.currentNumber': 1 } },
-          { new: false, upsert: true }
-        ).lean();
-        const nextNum = settingDoc?.waybillSettings?.currentNumber;
-        batchWaybill = nextNum ? String(nextNum) : `WB-${Date.now().toString().slice(-7)}`;
-      }
     }
 
     // Update each product item's fulfillmentStatus
