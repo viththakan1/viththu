@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { PromoCodeBox } from '../components/common/PromoCodeBox';
 import { FARDAR_CITIES_BY_DISTRICT } from '../utils/fardarCities';
+import { SRI_LANKA_DISTRICTS } from '../utils/sriLankaDistricts';
+import { GoogleContinueButton } from '../components/common/GoogleContinueButton';
 import {
   sanitizeNameInput,
   sanitizePhoneInput,
@@ -43,10 +45,12 @@ export const CheckoutPage = () => {
   // Form State
   const [formData, setFormData] = useState({
     fullName: sanitizeNameInput(currentCustomer?.name || ''),
-    phone: sanitizePhoneInput(currentCustomer?.phone1 || currentCustomer?.phone2 || ''),
+    phone: sanitizePhoneInput(currentCustomer?.telephone1 || currentCustomer?.phone1 || currentCustomer?.phone2 || ''),
+    phone2: sanitizePhoneInput(currentCustomer?.telephone2 || currentCustomer?.phone2 || ''),
     email: currentCustomer?.email || '',
     address: currentCustomer?.address || '',
-    city: currentCustomer?.district || 'Colombo',
+    district: currentCustomer?.district || 'Colombo',
+    city: currentCustomer?.city || currentCustomer?.district || 'Colombo',
     notes: '',
     paymentMethod: 'Cash on Delivery'
   });
@@ -59,10 +63,12 @@ export const CheckoutPage = () => {
       setFormData(prev => ({
         ...prev,
         fullName: prev.fullName || sanitizeNameInput(currentCustomer.name || ''),
-        phone: prev.phone || sanitizePhoneInput(currentCustomer.phone1 || currentCustomer.phone2 || ''),
+        phone: prev.phone || sanitizePhoneInput(currentCustomer.telephone1 || currentCustomer.phone1 || ''),
+        phone2: prev.phone2 || sanitizePhoneInput(currentCustomer.telephone2 || currentCustomer.phone2 || ''),
         email: prev.email || currentCustomer.email || '',
         address: prev.address || currentCustomer.address || '',
-        city: prev.city || currentCustomer.district || 'Colombo'
+        district: prev.district || currentCustomer.district || 'Colombo',
+        city: prev.city || currentCustomer.city || currentCustomer.district || 'Colombo'
       }));
     }
   }, [currentCustomer]);
@@ -103,7 +109,7 @@ export const CheckoutPage = () => {
     let nextValue = value;
     if (name === 'fullName') {
       nextValue = sanitizeNameInput(value);
-    } else if (name === 'phone') {
+    } else if (name === 'phone' || name === 'phone2') {
       nextValue = sanitizePhoneInput(value);
     }
     setFormData(prev => ({ ...prev, [name]: nextValue }));
@@ -114,8 +120,9 @@ export const CheckoutPage = () => {
 
   const validateCheckoutField = (field, value) => {
     if (field === 'fullName') return validateName(value, 'Full Name');
-    if (field === 'phone') return validatePhone(value, { required: true, label: 'Phone number' });
-    if (field === 'email') return validateEmail(value, { required: false, label: 'Email address' });
+    if (field === 'phone') return validatePhone(value, { required: true, label: 'Telephone No 1' });
+    if (field === 'phone2') return validatePhone(value, { required: false, label: 'Telephone No 2' });
+    if (field === 'email') return validateEmail(value, { required: true, label: 'Email address' });
     return '';
   };
 
@@ -138,17 +145,18 @@ export const CheckoutPage = () => {
     e.preventDefault();
 
     const nameErr = validateName(formData.fullName, 'Full Name');
-    const phoneErr = validatePhone(formData.phone, { required: true, label: 'Phone number' });
-    const emailErr = validateEmail(formData.email, { required: false, label: 'Email address' });
+    const phoneErr = validatePhone(formData.phone, { required: true, label: 'Telephone No 1' });
+    const phone2Err = validatePhone(formData.phone2, { required: false, label: 'Telephone No 2' });
+    const emailErr = validateEmail(formData.email, { required: true, label: 'Email address' });
 
-    if (nameErr || phoneErr || emailErr) {
-      setFieldErrors({ fullName: nameErr, phone: phoneErr, email: emailErr });
-      showToast(nameErr || phoneErr || emailErr, 'error');
+    if (nameErr || phoneErr || phone2Err || emailErr) {
+      setFieldErrors({ fullName: nameErr, phone: phoneErr, phone2: phone2Err, email: emailErr });
+      showToast(nameErr || phoneErr || phone2Err || emailErr, 'error');
       return;
     }
 
-    if (!formData.address.trim() || !formData.city) {
-      showToast('Please fill in your delivery address and city.', 'error');
+    if (!formData.address.trim() || !formData.district || !formData.city) {
+      showToast('Please fill in your delivery address, district, and city.', 'error');
       return;
     }
 
@@ -158,10 +166,14 @@ export const CheckoutPage = () => {
       const order = await createOrder({
         customer: formData.fullName.trim(),
         phone: formData.phone.trim(),
-        email: formData.email.trim() || currentCustomer?.email || 'customer@store.lk',
+        telephone1: formData.phone.trim(),
+        telephone2: formData.phone2.trim(),
+        email: formData.email.trim() || currentCustomer?.email || '',
         customerId: currentCustomer?.id || null,
         customerEmail: currentCustomer?.email || formData.email.trim() || '',
+        rawAddress: formData.address.trim(),
         address: `${formData.address.trim()}, ${formData.city}`,
+        district: formData.district,
         city: formData.city,
         products: cart.map(item => ({
           id: item.product?.id,
@@ -301,13 +313,35 @@ export const CheckoutPage = () => {
           </div>
         </div>
 
+        {/* Post-Checkout "Save details with Google" prompt for Guest Shoppers */}
+        {!currentCustomer && (
+          <div className="bg-[#FAF7F2] border border-[#E8E0D4] rounded-3xl p-5 sm:p-6 text-center space-y-3 shadow-xs">
+            <h3 className="font-heading text-sm sm:text-base font-bold text-[#1E1C1A]">
+              Save your delivery details for faster checkout next time
+            </h3>
+            <p className="text-xs text-slate-600 max-w-md mx-auto">
+              Link this order to your Google account in one tap so your address, district, and contact numbers are saved automatically.
+            </p>
+            <div className="pt-1 flex justify-center">
+              <GoogleContinueButton
+                pendingDeliveryProfile={{
+                  address: confirmedOrder.rawAddress || confirmedOrder.address,
+                  district: confirmedOrder.district || confirmedOrder.city,
+                  phone1: confirmedOrder.telephone1 || confirmedOrder.phone,
+                  phone2: confirmedOrder.telephone2 || ''
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Bottom Navigation */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4 print:hidden">
           <Link
-            to="/profile?tab=orders"
+            to={`/track-order?order=${encodeURIComponent(confirmedOrder.id)}&contact=${encodeURIComponent(confirmedOrder.phone || confirmedOrder.email || '')}`}
             className="px-6 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-md shadow-cyan-600/20 transition-colors text-center"
           >
-            Track Order in My Profile
+            Track Order Status
           </Link>
           <Link
             to="/shop"
@@ -377,7 +411,7 @@ export const CheckoutPage = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Phone Number (Numbers only, for Courier & WhatsApp) *
+                  Telephone No 1 (Primary SMS &amp; Courier) *
                 </label>
                 <input
                   type="tel"
@@ -403,10 +437,36 @@ export const CheckoutPage = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Email Address
+                  Telephone No 2 (Optional Backup)
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={15}
+                  name="phone2"
+                  value={formData.phone2}
+                  onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('phone2')}
+                  placeholder="e.g. 0712345678"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none ${
+                    fieldErrors.phone2
+                      ? 'border-rose-400 focus:border-rose-500 bg-rose-50/30'
+                      : 'border-slate-200 focus:border-cyan-500'
+                  }`}
+                />
+                {fieldErrors.phone2 && (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{fieldErrors.phone2}</p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Email Address (For Order &amp; Shipping Updates) *
                 </label>
                 <input
                   type="email"
+                  required
                   name="email"
                   value={formData.email}
                   onChange={handleInputChange}
@@ -425,7 +485,7 @@ export const CheckoutPage = () => {
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Street Address & Apartment/House No. *
+                  Street Address &amp; Apartment/House No. *
                 </label>
                 <input
                   type="text"
@@ -438,10 +498,27 @@ export const CheckoutPage = () => {
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  District *
+                </label>
+                <select
+                  required
+                  name="district"
+                  value={formData.district}
+                  onChange={handleInputChange}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-cyan-500 bg-white font-medium cursor-pointer"
+                >
+                  {SRI_LANKA_DISTRICTS.map((dist) => (
+                    <option key={dist} value={dist}>{dist}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                  <span>City / Delivery Town (Fardar Express) *</span>
-                  <span className="text-[10px] text-cyan-700 font-bold bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200">Official Cities</span>
+                  <span>City / Delivery Town *</span>
+                  <span className="text-[10px] text-cyan-700 font-bold bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200">Fardar Cities</span>
                 </label>
                 <select
                   required

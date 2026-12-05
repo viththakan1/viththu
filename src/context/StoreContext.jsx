@@ -677,6 +677,23 @@ export const StoreProvider = ({ children }) => {
         }));
       }
       clearCart();
+      // Auto-sync delivery address & phone fields onto logged-in customer profile state
+      if (currentCustomer?.id) {
+        const syncedAddress = String(orderData.rawAddress || orderData.address || currentCustomer.address || '').trim();
+        const syncedDistrict = String(orderData.district || orderData.city || currentCustomer.district || '').trim();
+        const syncedPhone1 = String(orderData.telephone1 || orderData.phone || currentCustomer.phone1 || '').trim();
+        const syncedPhone2 = String(orderData.telephone2 || orderData.phone2 || currentCustomer.phone2 || '').trim();
+        setCurrentCustomer(prev => prev ? {
+          ...prev,
+          address: syncedAddress || prev.address,
+          district: syncedDistrict || prev.district,
+          city: syncedDistrict || prev.city,
+          phone1: syncedPhone1 || prev.phone1,
+          telephone1: syncedPhone1 || prev.telephone1,
+          phone2: syncedPhone2 || prev.phone2,
+          telephone2: syncedPhone2 || prev.telephone2
+        } : prev);
+      }
       showToast(`Order #${finalOrder.id} confirmed and saved to MongoDB Atlas!`, 'success');
       return finalOrder;
     } catch (err) {
@@ -1188,6 +1205,46 @@ export const StoreProvider = ({ children }) => {
       throw new Error(res?.error || 'Invalid credentials');
     } catch (err) {
       showToast(err.message || 'Login failed', 'error');
+      return { success: false, error: err.message };
+    }
+  };
+
+  const customerGoogleLogin = async (credential, pendingDeliveryProfile = null) => {
+    try {
+      const res = await api.googleLoginCustomer(credential);
+      if (res && res.success && res.customer) {
+        if (res.token) {
+          localStorage.setItem('customer_token', res.token);
+          localStorage.setItem('auth_token', res.token);
+        }
+        let activeCustomer = res.customer;
+        if (pendingDeliveryProfile && activeCustomer?.id) {
+          const syncPayload = {
+            ...(pendingDeliveryProfile.address ? { address: pendingDeliveryProfile.address } : {}),
+            ...(pendingDeliveryProfile.district ? { district: pendingDeliveryProfile.district, city: pendingDeliveryProfile.district } : {}),
+            ...(pendingDeliveryProfile.phone1 ? { phone1: pendingDeliveryProfile.phone1, telephone1: pendingDeliveryProfile.phone1 } : {}),
+            ...(pendingDeliveryProfile.phone2 ? { phone2: pendingDeliveryProfile.phone2, telephone2: pendingDeliveryProfile.phone2 } : {})
+          };
+          if (Object.keys(syncPayload).length > 0) {
+            const updatedRes = await api.updateCustomer(activeCustomer.id, syncPayload).catch(() => null);
+            if (updatedRes?.customer) {
+              activeCustomer = updatedRes.customer;
+            } else {
+              activeCustomer = { ...activeCustomer, ...syncPayload };
+            }
+          }
+        }
+        setCurrentCustomer(activeCustomer);
+        const myOrders = await api.getMyOrders().catch(() => null);
+        if (Array.isArray(myOrders)) {
+          setOrders(myOrders);
+        }
+        showToast(`Welcome, ${activeCustomer.name}!`, 'success');
+        return { success: true, customer: activeCustomer };
+      }
+      throw new Error(res?.error || 'Google sign-in failed');
+    } catch (err) {
+      showToast(err.message || 'Google sign-in failed', 'error');
       return { success: false, error: err.message };
     }
   };
@@ -2020,6 +2077,7 @@ export const StoreProvider = ({ children }) => {
         currentCustomer,
         setCurrentCustomer,
         customerLogin,
+        customerGoogleLogin,
         customerRegister,
         customerLogout,
         updateCustomerProfile

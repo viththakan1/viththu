@@ -29,6 +29,7 @@ import vendorsRouter from '../server/routes/vendors.js';
 import dropshippersRouter from '../server/routes/dropshippers.js';
 import reviewsRouter from '../server/routes/reviews.js';
 import customersRouter from '../server/routes/customers.js';
+import authRouter from '../server/routes/auth.js';
 import adminRouter from '../server/routes/admin.js';
 import courierRouter from '../server/routes/courier.js';
 import imageProxyRouter from '../server/routes/imageProxy.js';
@@ -193,6 +194,7 @@ app.use(['/api/vendors', '/vendors'], vendorsRouter);
 app.use(['/api/dropshippers', '/dropshippers'], dropshippersRouter);
 app.use(['/api/reviews', '/reviews'], reviewsRouter);
 app.use(['/api/customers', '/customers'], customersRouter);
+app.use(['/api/auth', '/auth'], authRouter);
 app.use(['/api/admin', '/admin'], adminRouter);
 app.use(['/api/courier', '/courier', '/api/fardar', '/fardar'], courierRouter);
 app.use(['/api/image-proxy', '/image-proxy'], imageProxyRouter);
@@ -284,7 +286,7 @@ app.get(/^\/(cosmatics|applieances|suppliments)(\/.*)?$/, (req, res) => {
 });
 
 // SSR semantic HTML pre-rendering, metadata injection, and canonical tags
-app.get(['/', '/shop', '/cosmetics', '/appliances', '/fashion', '/brands', '/order-tracking', '/faq', '/contact', '/product/:param', '/brand/:param', '/category/:param'], async (req, res, next) => {
+app.get(['/', '/shop', '/cosmetics', '/appliances', '/fashion', '/brands', '/order-tracking', '/track-order', '/faq', '/contact', '/product/:param', '/brand/:param', '/category/:param'], async (req, res, next) => {
   try {
     const [products, brands, categories, reviews] = await Promise.all([
       Product.find().lean().catch(() => []),

@@ -134,10 +134,12 @@ export const CustomerProfilePage = () => {
 
   if (!currentCustomer) return null;
 
-  // Filter orders for this customer (by customerId or email match)
+  // Filter orders for this customer (by customerId, userId, email, or primary telephone number)
   const customerOrders = (orders || []).filter((order) => {
     if (!order) return false;
-    const byId = order.customerId && currentCustomer?.id && String(order.customerId) === String(currentCustomer.id);
+    const byId =
+      (order.customerId && currentCustomer?.id && String(order.customerId) === String(currentCustomer.id)) ||
+      (order.userId && currentCustomer?.id && String(order.userId) === String(currentCustomer.id));
     const byEmail =
       typeof order.email === 'string' &&
       typeof currentCustomer?.email === 'string' &&
@@ -146,8 +148,13 @@ export const CustomerProfilePage = () => {
       typeof order.customerEmail === 'string' &&
       typeof currentCustomer?.email === 'string' &&
       order.customerEmail.trim().toLowerCase() === currentCustomer.email.trim().toLowerCase();
-    return Boolean(byId || byEmail || byCustomerEmail);
+    const custDigits = String(currentCustomer?.telephone1 || currentCustomer?.phone1 || '').replace(/\D/g, '').slice(-9);
+    const ordDigits = String(order.telephone1 || order.phone || '').replace(/\D/g, '').slice(-9);
+    const byPhone = custDigits.length >= 9 && ordDigits.length >= 9 && custDigits === ordDigits;
+    return Boolean(byId || byEmail || byCustomerEmail || byPhone);
   });
+
+  const needsProfileCompletion = !currentCustomer?.address || !(currentCustomer?.telephone1 || currentCustomer?.phone1);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -306,9 +313,18 @@ export const CustomerProfilePage = () => {
           <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-cyan-100/40 blur-3xl pointer-events-none" />
 
           <div className="flex items-center gap-4 sm:gap-6 relative z-10">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
-              {currentCustomer.name ? currentCustomer.name.charAt(0).toUpperCase() : 'U'}
-            </div>
+            {currentCustomer.avatar ? (
+              <img
+                src={currentCustomer.avatar}
+                alt={currentCustomer.name || 'Customer'}
+                referrerPolicy="no-referrer"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover shadow-lg border-2 border-[#E8E0D4] shrink-0"
+              />
+            ) : (
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+                {currentCustomer.name ? currentCustomer.name.charAt(0).toUpperCase() : 'U'}
+              </div>
+            )}
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-heading text-xl sm:text-2xl font-bold text-slate-900">
@@ -395,6 +411,17 @@ export const CustomerProfilePage = () => {
         {/* TAB 1: PROFILE DETAILS */}
         {activeTab === 'profile' && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-100 space-y-6">
+            {needsProfileCompletion && (
+              <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E8E0D4] text-xs text-[#1E1C1A] flex items-start gap-3">
+                <AlertCircle className="w-4 h-4 text-[#B8925A] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">Complete your delivery details</p>
+                  <p className="text-slate-600 mt-0.5">
+                    Add your delivery address, district, and primary telephone number below so future checkouts auto-fill in one click.
+                  </p>
+                </div>
+              </div>
+            )}
             <div>
               <h2 className="font-heading text-lg font-bold text-slate-900">
                 Personal & Delivery Information

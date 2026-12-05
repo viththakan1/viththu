@@ -170,7 +170,7 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/(shop|cosmetics|appliances|fashion|brands|order-tracking|faq|contact)",
+      "source": "/(shop|cosmetics|appliances|fashion|brands|order-tracking|track-order|faq|contact)",
       "destination": "/api/index.js"
     },
     {

@@ -20,6 +20,7 @@ import { ContactPage } from './pages/ContactPage';
 import { PoliciesPage } from './pages/PoliciesPage';
 import { CustomerAuthPage } from './pages/CustomerAuthPage';
 import { CustomerProfilePage } from './pages/CustomerProfilePage';
+import { TrackOrderPage } from './pages/TrackOrderPage';
 
 // Admin Pages
 import { AdminLogin } from './pages/admin/AdminLogin';
@@ -102,6 +103,8 @@ export function App() {
           <Route path="/profile" element={<CustomerProfilePage />} />
           <Route path="/account" element={<CustomerProfilePage />} />
           <Route path="/orders" element={<CustomerProfilePage />} />
+          <Route path="/track-order" element={<TrackOrderPage />} />
+          <Route path="/order-tracking" element={<TrackOrderPage />} />
 
           {/* Multi-Vendor Routes */}
           <Route path="/vendor/login" element={<VendorLogin />} />

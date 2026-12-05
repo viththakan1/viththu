@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { SRI_LANKA_DISTRICTS } from '../utils/sriLankaDistricts';
+import { GoogleContinueButton } from '../components/common/GoogleContinueButton';
 import {
   sanitizeNameInput,
   sanitizePhoneInput,
@@ -192,6 +193,20 @@ export const CustomerAuthPage = () => {
           </div>
 
           <div className="p-6 sm:p-8">
+            {/* Primary One-Tap Google Sign-In / Sign-Up */}
+            <div className="mb-5 space-y-3">
+              <GoogleContinueButton
+                onSuccess={() => navigate(redirectPath, { replace: true })}
+              />
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="shrink mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  or continue with email
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
+              </div>
+            </div>
+
             {authError && (
               <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />

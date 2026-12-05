@@ -172,14 +172,25 @@ router.put('/:id', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Forbidden: You can only modify your own profile.' });
     }
 
-    const { name, phone1, phone2, address, district, dob, password, status } = req.body;
+    const { name, phone1, phone2, telephone1, telephone2, address, district, city, dob, password, status } = req.body;
     const updateData = {};
 
     if (name !== undefined) updateData.name = String(name).trim();
-    if (phone1 !== undefined) updateData.phone1 = String(phone1).trim();
-    if (phone2 !== undefined) updateData.phone2 = String(phone2).trim();
+    const primaryPhone = phone1 !== undefined ? phone1 : telephone1;
+    const secondaryPhone = phone2 !== undefined ? phone2 : telephone2;
+    if (primaryPhone !== undefined) {
+      const cleanP1 = String(primaryPhone).trim();
+      updateData.phone1 = cleanP1;
+      updateData.telephone1 = cleanP1;
+    }
+    if (secondaryPhone !== undefined) {
+      const cleanP2 = String(secondaryPhone).trim();
+      updateData.phone2 = cleanP2;
+      updateData.telephone2 = cleanP2;
+    }
     if (address !== undefined) updateData.address = String(address).trim();
     if (district !== undefined) updateData.district = String(district).trim();
+    if (city !== undefined) updateData.city = String(city).trim();
     if (dob !== undefined) updateData.dob = dob;
 
     if (password) {

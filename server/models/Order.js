@@ -2,9 +2,14 @@ import mongoose from 'mongoose';
 
 const OrderSchema = new mongoose.Schema({
   id: { type: String, unique: true, index: true },
+  userId: { type: String, default: '', index: true },
+  customerId: { type: String, default: '', index: true },
   customer: { type: String, required: true },
   phone: { type: String, default: '' },
+  telephone1: { type: String, default: '' },
+  telephone2: { type: String, default: '' },
   email: { type: String, default: '' },
+  customerEmail: { type: String, default: '' },
   products: [{
     id: { type: String },
     name: { type: String },

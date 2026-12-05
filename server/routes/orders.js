@@ -2,12 +2,14 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import { Order } from '../models/Order.js';
+import { Customer } from '../models/Customer.js';
 import { Setting } from '../models/Setting.js';
 import { Dropshipper } from '../models/Dropshipper.js';
 import { Coupon } from '../models/Coupon.js';
 import { authenticate, requireRole, optionalAuth } from '../utils/auth.js';
 import { checkoutLimiter } from '../utils/rateLimiter.js';
 import { sendFardarExistingWaybillPickup } from './courier.js';
+import { sendShippedNotifications } from '../services/orderNotifications.js';
 
 const router = express.Router();
 
@@ -29,25 +31,102 @@ router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, re
   }
 });
 
-// GET my customer orders (Logged-in customer)
+// GET my customer orders (Logged-in customer — auto-links prior guest orders by email or phone)
 router.get('/my-orders', authenticate, async (req, res) => {
   try {
     await ensureDbConnected();
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    const userEmail = req.user.email;
+    const userEmail = String(req.user.email || '').trim().toLowerCase();
     const userId = req.user.id;
 
-    const orders = await Order.find({
-      $or: [
-        { customerEmail: userEmail },
-        { email: userEmail },
-        { customerId: userId }
-      ]
-    }).sort({ createdAt: -1, _id: -1 });
+    const customer = await Customer.findOne({
+      $or: [{ id: userId }, { email: userEmail }]
+    }).lean();
 
+    const orConditions = [
+      { customerEmail: userEmail },
+      { email: userEmail },
+      { customerId: userId },
+      { userId: userId }
+    ];
+    if (customer?._id) {
+      orConditions.push({ userId: String(customer._id) });
+    }
+
+    const phoneDigits = String(customer?.telephone1 || customer?.phone1 || '').replace(/\D/g, '').slice(-9);
+    if (phoneDigits.length >= 9) {
+      const phoneRegex = new RegExp(`${phoneDigits}$`);
+      orConditions.push({ phone: phoneRegex }, { telephone1: phoneRegex });
+    }
+
+    const orders = await Order.find({ $or: orConditions }).sort({ createdAt: -1, _id: -1 });
     res.json(orders);
   } catch (err) {
     res.status(500).json({ error: 'Failed to retrieve your orders' });
+  }
+});
+
+// POST public guest order tracking lookup (verifies orderNumber + email or last 9 phone digits)
+router.post('/track', async (req, res) => {
+  try {
+    await ensureDbConnected();
+    const rawOrderNumber = String(req.body.orderNumber || '').replace(/^#/, '').trim();
+    const rawContact = String(req.body.contact || '').trim();
+
+    if (!rawOrderNumber || !rawContact) {
+      return res.status(400).json({ error: 'Order number and email or phone number are required.' });
+    }
+
+    const escapedOrd = rawOrderNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const order = await Order.findOne({
+      id: new RegExp(`^${escapedOrd}$`, 'i')
+    }).lean();
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found. Please check your order number and try again.' });
+    }
+
+    const lowerContact = rawContact.toLowerCase();
+    const orderEmails = [order.email, order.customerEmail]
+      .map((e) => String(e || '').trim().toLowerCase())
+      .filter(Boolean);
+    const emailMatches = lowerContact.includes('@') && orderEmails.includes(lowerContact);
+
+    const contactDigits = rawContact.replace(/\D/g, '').slice(-9);
+    const orderPhones = [order.phone, order.telephone1, order.telephone2]
+      .map((p) => String(p || '').replace(/\D/g, '').slice(-9))
+      .filter((p) => p.length >= 9);
+    const phoneMatches = contactDigits.length >= 9 && orderPhones.includes(contactDigits);
+
+    if (!emailMatches && !phoneMatches) {
+      return res.status(404).json({ error: 'No matching order found for the provided order number and contact.' });
+    }
+
+    res.json({
+      success: true,
+      order: {
+        id: order.id,
+        orderNumber: order.id,
+        customer: order.customer,
+        status: order.status || 'Pending',
+        courierName: order.courierName || order.courierPartner || 'Fardar Express Domestic (FED)',
+        trackingNumber: order.trackingNumber || order.waybillNumber || '',
+        trackingUrl: order.trackingUrl || '',
+        address: order.address,
+        city: order.city || order.district || '',
+        paymentMethod: order.paymentMethod,
+        products: order.products || [],
+        subtotal: order.subtotal,
+        shipping: order.shipping,
+        discount: order.discount,
+        total: order.total,
+        createdAt: order.createdAt || order.date,
+        deliveredAt: order.deliveredAt || '',
+        statusHistory: order.statusHistory || []
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Unable to track order right now.' });
   }
 });
 
@@ -108,7 +187,8 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
 
     // Normalize customer & phone fields cleanly across checkout and courier payloads
     const customerName = String(data.customer || data.customerName || data.recipient_name || data.name || '').trim();
-    const customerPhone = String(data.phone || data.customerPhone || data.recipient_contact_1 || data.contact || '').trim();
+    const customerPhone = String(data.telephone1 || data.phone || data.customerPhone || data.recipient_contact_1 || data.contact || '').trim();
+    const customerPhone2 = String(data.telephone2 || data.phone2 || '').trim();
 
     if (!customerName) {
       return res.status(400).json({ error: 'Customer name is required' });
@@ -119,6 +199,14 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
 
     data.customer = customerName;
     data.phone = customerPhone;
+    data.telephone1 = customerPhone;
+    if (customerPhone2) {
+      data.telephone2 = customerPhone2;
+      data.phone2 = customerPhone2;
+    }
+    if (data.district && !data.city) {
+      data.city = data.district;
+    }
     data.total = Number(data.total ?? data.sellingTotal ?? 0);
     if (!Number.isFinite(data.total) || data.total < 0) {
       return res.status(400).json({ error: 'Valid order total is required' });
@@ -132,6 +220,7 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
     const userRole = String(req.user?.role || '').toLowerCase();
     const isAdminUser = userRole === 'admin' || userRole === 'superadmin';
     if (req.user && userRole === 'customer') {
+      data.userId = data.userId || req.user.id;
       data.customerId = data.customerId || req.user.id;
       data.customerEmail = data.customerEmail || data.email || req.user.email;
     }
@@ -180,6 +269,31 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
       { $set: data },
       { upsert: true, new: true, runValidators: true }
     );
+
+    // Auto-sync delivery address & phone numbers onto logged-in Customer profile
+    if (req.user && userRole === 'customer') {
+      const profileSync = {};
+      if (data.address) profileSync.address = String(data.rawAddress || data.address).trim();
+      if (data.district || data.city) {
+        const cleanDist = String(data.district || data.city).trim();
+        profileSync.district = cleanDist;
+        profileSync.city = cleanDist;
+      }
+      if (customerPhone) {
+        profileSync.phone1 = customerPhone;
+        profileSync.telephone1 = customerPhone;
+      }
+      if (customerPhone2) {
+        profileSync.phone2 = customerPhone2;
+        profileSync.telephone2 = customerPhone2;
+      }
+      if (Object.keys(profileSync).length > 0) {
+        await Customer.findOneAndUpdate(
+          { $or: [{ id: req.user.id }, { email: req.user.email }] },
+          { $set: profileSync }
+        ).catch(() => {});
+      }
+    }
 
     // Track coupon usage count in MongoDB if a coupon code was used
     if (data.couponCode) {
@@ -373,6 +487,10 @@ router.put('/:id/status', authenticate, requireRole('admin', 'superadmin'), asyn
       ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
       : { id: req.params.id };
 
+    const existingOrder = await Order.findOne(query).lean();
+    if (!existingOrder) return res.status(404).json({ error: 'Order not found' });
+    const previousStatus = existingOrder.status;
+
     const nowIso = new Date().toISOString();
     const updatePayload = {
       $set: { status },
@@ -394,6 +512,9 @@ router.put('/:id/status', authenticate, requireRole('admin', 'superadmin'), asyn
       { new: true }
     );
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (previousStatus !== 'Shipped' && status === 'Shipped') {
+      sendShippedNotifications(order).catch(() => {});
+    }
     console.log(`✅ Order ${order.id} status updated to "${status}" in MongoDB Atlas!`);
     res.json(order);
   } catch (err) {

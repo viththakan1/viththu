@@ -2,6 +2,8 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import { Admin } from '../models/Admin.js';
+import { Order } from '../models/Order.js';
+import { sendShippedNotifications } from '../services/orderNotifications.js';
 import { backfillProductSlugs } from '../utils/backfillSlugs.js';
 import { generateToken, comparePassword, hashPassword, authenticate, requireRole } from '../utils/auth.js';
 import { authLimiter } from '../utils/rateLimiter.js';
@@ -109,6 +111,73 @@ router.get('/check', authenticate, requireRole('superadmin', 'admin'), async (re
     res.json({ setup: adminCount > 0, count: adminCount });
   } catch (err) {
     res.status(500).json({ error: 'Service error' });
+  }
+});
+
+// PATCH /api/admin/orders/:id/status - Update status + courier/tracking & trigger automated Shipped alerts
+router.patch('/orders/:id/status', authenticate, requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
+    const { status, courierName, trackingNumber, trackingUrl } = req.body;
+    if (!status) {
+      return res.status(400).json({ error: 'Status is required' });
+    }
+
+    const query = mongoose.Types.ObjectId.isValid(req.params.id)
+      ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
+      : { id: req.params.id };
+
+    const existingOrder = await Order.findOne(query).lean();
+    if (!existingOrder) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    const previousStatus = existingOrder.status;
+    const nowIso = new Date().toISOString();
+    const setFields = { status };
+
+    if (courierName !== undefined) {
+      setFields.courierName = String(courierName).trim();
+      setFields.courierPartner = String(courierName).trim();
+    }
+    if (trackingNumber !== undefined) {
+      const cleanTrack = String(trackingNumber).trim();
+      setFields.trackingNumber = cleanTrack;
+      if (cleanTrack && !existingOrder.waybillNumber) {
+        setFields.waybillNumber = cleanTrack;
+      }
+    }
+    if (trackingUrl !== undefined) {
+      setFields.trackingUrl = String(trackingUrl).trim();
+    }
+    if (status === 'Delivered') {
+      setFields.deliveredAt = new Date().toISOString();
+    }
+
+    const updatedOrder = await Order.findOneAndUpdate(
+      query,
+      {
+        $set: setFields,
+        $push: {
+          statusHistory: {
+            status,
+            timestamp: nowIso,
+            note: `Status updated to ${status}`
+          }
+        }
+      },
+      { new: true }
+    );
+
+    if (previousStatus !== 'Shipped' && status === 'Shipped') {
+      sendShippedNotifications(updatedOrder).catch(() => {});
+    }
+
+    res.json({ success: true, order: updatedOrder });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to update order status' });
   }
 });
 
