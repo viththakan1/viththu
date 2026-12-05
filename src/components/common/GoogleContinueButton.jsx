@@ -33,7 +33,7 @@ export const GoogleContinueButton = ({
   }
 
   return (
-    <div className={`w-full flex justify-center ${isLoading ? 'opacity-60 pointer-events-none' : ''}`}>
+    <div className={`w-full min-h-[44px] flex items-center justify-center ${isLoading ? 'opacity-60 pointer-events-none' : ''}`}>
       <GoogleLogin
         onSuccess={async (credentialResponse) => {
           if (!credentialResponse?.credential) return;
