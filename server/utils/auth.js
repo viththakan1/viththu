@@ -1,8 +1,17 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'haveitall_secure_jwt_secret_key_prod_2026_fallback';
-const BCRYPT_SALT_ROUNDS = 10;
+const resolveJwtSecret = () => {
+  if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 16) {
+    return process.env.JWT_SECRET;
+  }
+  console.warn('⚠️ [Security] JWT_SECRET is missing or too short; using ephemeral runtime secret. Set JWT_SECRET in environment variables.');
+  return crypto.randomBytes(32).toString('hex');
+};
+
+const JWT_SECRET = resolveJwtSecret();
+const BCRYPT_SALT_ROUNDS = 12;
 
 /**
  * Generate a signed JSON Web Token

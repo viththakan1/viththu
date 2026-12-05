@@ -1,10 +1,10 @@
 import express from 'express';
 import { Setting } from '../models/Setting.js';
-import { authenticate, requireRole } from '../utils/auth.js';
+import { authenticate, optionalAuth, requireRole } from '../utils/auth.js';
 
 const router = express.Router();
 
-router.get('/', async (req, res) => {
+router.get('/', optionalAuth, async (req, res) => {
   try {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     let settings = await Setting.findOne({ key: 'main_settings' }).lean();
@@ -13,6 +13,12 @@ router.get('/', async (req, res) => {
     }
     if (!settings) {
       settings = await Setting.create({ key: 'main_settings' });
+      settings = settings.toObject();
+    }
+    const isAdmin = req.user && ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
+    if (!isAdmin && settings && typeof settings === 'object') {
+      const { waybillSettings, ...publicSettings } = settings;
+      return res.json(publicSettings);
     }
     res.json(settings);
   } catch (err) {

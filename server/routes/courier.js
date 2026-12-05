@@ -37,7 +37,7 @@ const allocateStickerRollWaybill = async (existingWaybill = '') => {
 
 const FARDAR_CONFIG = {
   CLIENT_ID: process.env.FARDAR_CLIENT_ID || '11203',
-  API_KEY: process.env.FARDAR_API_KEY || '40fcd37c2c268e75c0ef',
+  API_KEY: process.env.FARDAR_API_KEY || '',
   ENDPOINT: 'https://www.fdedomestic.com/api/parcel/new_api_v1.php',
   NEW_WAYBILL_ENDPOINT: 'https://www.fdedomestic.com/api/parcel/new_api_v1.php',
   EXISTING_WAYBILL_ENDPOINT: 'https://www.fdedomestic.com/api/parcel/existing_waybill_api_v1.php',
@@ -322,8 +322,8 @@ export const sendFardarPickupRequest = async (parcelData, options = {}) => {
   return sendFardarNewWaybillPickup(parcelData);
 };
 
-// GET courier configuration
-router.get('/fardar/config', (req, res) => {
+// GET courier configuration (Admin only)
+router.get('/fardar/config', authenticate, requireRole('admin', 'superadmin'), (req, res) => {
   res.json({
     provider: FARDAR_CONFIG.PROVIDER_NAME,
     shortName: FARDAR_CONFIG.SHORT_NAME,

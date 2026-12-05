@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import { Coupon } from '../models/Coupon.js';
 import { authenticate, requireRole } from '../utils/auth.js';
+import { trackLimiter } from '../utils/rateLimiter.js';
 import { normalizeCouponCode, evaluateCouponForCart } from '../../src/utils/couponHelpers.js';
 
 const router = express.Router();
@@ -74,8 +75,8 @@ router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, re
   }
 });
 
-// POST validate a coupon against cart items (Public / Customer)
-router.post('/validate', async (req, res) => {
+// POST validate a coupon against cart items (Public / Rate-limited)
+router.post('/validate', trackLimiter, async (req, res) => {
   try {
     await ensureDbConnected();
     const code = normalizeCouponCode(req.body?.code);

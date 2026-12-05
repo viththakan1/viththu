@@ -407,7 +407,7 @@ export const BrandPage = () => {
         {/* Dynamic SEO & AEO Structured Data (Schema.org JSON-LD for Google & AI Answer Engines) */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaStructuredData) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaStructuredData).replace(/</g, '\\u003c') }}
         />
 
         {/* ======================================================== */}

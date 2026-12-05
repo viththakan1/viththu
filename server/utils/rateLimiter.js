@@ -95,6 +95,16 @@ export const checkoutLimiter = createRateLimiter({
 });
 
 /**
+ * Rate limiter for public guest order tracking lookups
+ * 20 requests per 15 minutes per IP
+ */
+export const trackLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: 'Too many tracking requests. Please wait a few minutes before trying again.'
+});
+
+/**
  * General API rate limiter
  * 300 requests per 15 minutes per IP
  */

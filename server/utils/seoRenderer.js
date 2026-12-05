@@ -1746,7 +1746,8 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, imag
   }
 
   if (schemaOrg) {
-    const jsonLd = `\n    <!-- Dynamic Page JSON-LD -->\n    <script type="application/ld+json">\n${JSON.stringify(schemaOrg, null, 2)}\n    </script>\n`;
+    const safeSchema = JSON.stringify(schemaOrg, null, 2).replace(/</g, '\\u003c');
+    const jsonLd = `\n    <!-- Dynamic Page JSON-LD -->\n    <script type="application/ld+json">\n${safeSchema}\n    </script>\n`;
     out = out.replace('</head>', `${jsonLd}</head>`);
   }
 

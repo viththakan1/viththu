@@ -18,12 +18,15 @@ export const sanitizeString = (str = '') => {
   return str
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
     .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    .replace(/javascript:[^"']*/gi, '')
-    .replace(/on\w+\s*=\s*["'][^"']*["']/gi, '');
+    .replace(/<(?:object|embed|svg|math)\b[^>]*>[\s\S]*?<\/(?:object|embed|svg|math)>/gi, '')
+    .replace(/(?:javascript|vbscript|data\s*:\s*text\/html)\s*:[^"'\s]*/gi, '')
+    .replace(/\bon\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
 };
 
+const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 /**
- * Recursively strips keys starting with '$' or containing '.' to prevent NoSQL query injection
+ * Recursively strips prototype-pollution keys and MongoDB operator keys ('$' or '.')
  */
 export const sanitizeNoSql = (obj) => {
   if (!obj || typeof obj !== 'object') {
@@ -36,9 +39,8 @@ export const sanitizeNoSql = (obj) => {
 
   const clean = {};
   for (const [key, value] of Object.entries(obj)) {
-    // Drop MongoDB operator injection keys ($where, $ne, $gt, etc.)
-    if (key.startsWith('$') || key.includes('.')) {
-      console.warn(`[Security] Filtered potential NoSQL injection key: "${key}"`);
+    if (BLOCKED_KEYS.has(key) || key.startsWith('$') || key.includes('.')) {
+      console.warn(`[Security] Filtered potentially unsafe key: "${key}"`);
       continue;
     }
     clean[key] = sanitizeNoSql(value);

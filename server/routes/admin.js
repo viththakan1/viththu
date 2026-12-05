@@ -26,9 +26,12 @@ export const ensureAdminExists = async () => {
     if (mongoose.connection.readyState !== 1) {
       await connectDB();
     }
+    const defaultPassword = process.env.ADMIN_DEFAULT_PASSWORD;
+    if (!defaultPassword) {
+      return;
+    }
     const defaultEmail = (process.env.ADMIN_DEFAULT_EMAIL || 'viththakan2001@gmail.com').trim().toLowerCase();
     const adminEmails = [defaultEmail, 'admin@haveitall.lk'];
-    const defaultPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'admin1234';
     const hashedPassword = await hashPassword(defaultPassword);
 
     for (const email of adminEmails) {

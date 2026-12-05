@@ -183,6 +183,10 @@ const versionImageUrl = (url, timestamp = Date.now()) => {
 router.post('/', authenticate, requireRole('admin', 'superadmin', 'vendor'), async (req, res) => {
   try {
     const data = { ...req.body };
+    const isVendor = String(req.user?.role || '').toLowerCase() === 'vendor';
+    if (isVendor) {
+      data.vendorId = req.user.id;
+    }
     if (!data.id) data.id = `prod-${Date.now()}`;
     if (!data.barcode) data.barcode = `HAVEITALL-${Date.now().toString().slice(-6)}`;
     const titleOrName = data.name || data.title;
@@ -320,6 +324,17 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin', 'vendor'), a
     const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)
       ? { $or: [{ id: req.params.id }, { _id: req.params.id }] }
       : { id: req.params.id };
+
+    const existing = await Product.findOne(idQuery).lean();
+    if (!existing) return res.status(404).json({ error: 'Product not found' });
+
+    const isVendor = String(req.user?.role || '').toLowerCase() === 'vendor';
+    if (isVendor && String(existing.vendorId || '') !== String(req.user.id)) {
+      return res.status(403).json({ error: 'Forbidden: Vendors can only modify their own products.' });
+    }
+    if (isVendor) {
+      delete data.vendorId;
+    }
 
     const product = await Product.findOneAndUpdate(
       idQuery,

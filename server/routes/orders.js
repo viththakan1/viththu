@@ -7,7 +7,7 @@ import { Setting } from '../models/Setting.js';
 import { Dropshipper } from '../models/Dropshipper.js';
 import { Coupon } from '../models/Coupon.js';
 import { authenticate, requireRole, optionalAuth } from '../utils/auth.js';
-import { checkoutLimiter } from '../utils/rateLimiter.js';
+import { checkoutLimiter, trackLimiter } from '../utils/rateLimiter.js';
 import { sendFardarExistingWaybillPickup } from './courier.js';
 import { sendShippedNotifications } from '../services/orderNotifications.js';
 
@@ -66,8 +66,8 @@ router.get('/my-orders', authenticate, async (req, res) => {
   }
 });
 
-// POST public guest order tracking lookup (verifies orderNumber + email or last 9 phone digits)
-router.post('/track', async (req, res) => {
+// POST public guest order tracking lookup (rate-limited, verifies orderNumber + email or last 9 phone digits)
+router.post('/track', trackLimiter, async (req, res) => {
   try {
     await ensureDbConnected();
     const rawOrderNumber = String(req.body.orderNumber || '').replace(/^#/, '').trim();
@@ -152,22 +152,23 @@ router.get('/my-dropship-orders', authenticate, requireRole('dropshipper'), asyn
   }
 });
 
-// GET single order (Self, Dropshipper, or Admin)
-router.get('/:id', optionalAuth, async (req, res) => {
+// GET single order (Authenticated Self, Dropshipper, or Admin only — closes unauthenticated IDOR)
+router.get('/:id', authenticate, async (req, res) => {
   try {
     await ensureDbConnected();
     const order = await Order.findOne({ id: req.params.id });
     if (!order) return res.status(404).json({ error: 'Order not found' });
 
-    // If request has auth credentials, verify access
-    if (req.user) {
-      const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
-      const isOwner = order.customerEmail === req.user.email || order.customerId === req.user.id;
-      const isDropshipper = order.dropshipperId === req.user.id || order.dropshipperEmail === req.user.email;
+    const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
+    const isOwner =
+      order.customerEmail === req.user.email ||
+      order.email === req.user.email ||
+      order.customerId === req.user.id ||
+      order.userId === req.user.id;
+    const isDropshipper = order.dropshipperId === req.user.id || order.dropshipperEmail === req.user.email;
 
-      if (!isAdmin && !isOwner && !isDropshipper) {
-        return res.status(403).json({ error: 'Forbidden: You do not have permission to view this order.' });
-      }
+    if (!isAdmin && !isOwner && !isDropshipper) {
+      return res.status(403).json({ error: 'Forbidden: You do not have permission to view this order.' });
     }
 
     res.json(order);
@@ -216,13 +217,20 @@ router.post('/', checkoutLimiter, optionalAuth, async (req, res) => {
     if (data.discount !== undefined) data.discount = Number(data.discount) || 0;
     if (data.couponCode) data.couponCode = String(data.couponCode).trim().toUpperCase();
 
-    // Attach verified customer/dropshipper identity if authenticated
+    // Attach verified customer/dropshipper identity & prevent client status/role spoofing
     const userRole = String(req.user?.role || '').toLowerCase();
     const isAdminUser = userRole === 'admin' || userRole === 'superadmin';
+    if (!isAdminUser) {
+      data.status = data.paymentMethod === 'Bank Transfer' ? 'Payment Review' : 'Processing';
+      delete data.deliveredAt;
+      delete data.fardarStatus;
+      delete data.fardarResponse;
+      delete data.shipments;
+    }
     if (req.user && userRole === 'customer') {
-      data.userId = data.userId || req.user.id;
-      data.customerId = data.customerId || req.user.id;
-      data.customerEmail = data.customerEmail || data.email || req.user.email;
+      data.userId = req.user.id;
+      data.customerId = req.user.id;
+      data.customerEmail = data.email || req.user.email;
     }
     if (req.user && userRole === 'dropshipper' && data.isDropship) {
       data.dropshipperId = req.user.id;

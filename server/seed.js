@@ -71,12 +71,17 @@ const seedDatabase = async () => {
     }));
     await Review.insertMany(formattedReviews);
     await Admin.deleteMany({});
-    await Admin.create({
-      email: 'viththakan2001@gmail.com',
-      password: 'admin1234',
-      name: 'Store Administrator',
-      role: 'superadmin'
-    });
+    const seedAdminPassword = process.env.ADMIN_DEFAULT_PASSWORD;
+    if (seedAdminPassword) {
+      await Admin.create({
+        email: process.env.ADMIN_DEFAULT_EMAIL || 'viththakan2001@gmail.com',
+        password: seedAdminPassword,
+        name: 'Store Administrator',
+        role: 'superadmin'
+      });
+    } else {
+      console.warn('⚠️ ADMIN_DEFAULT_PASSWORD not set; skipping default admin creation in seed.');
+    }
 
     console.log('✅ MongoDB Atlas successfully populated with initial store data!');
     process.exit(0);

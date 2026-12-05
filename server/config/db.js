@@ -17,23 +17,27 @@ if (process.platform === 'win32') {
   }
 }
 
+// Global Mongoose hardening: prevent top-level operator injection & non-schema filter keys
+mongoose.set('strictQuery', true);
+mongoose.set('sanitizeFilter', true);
+
 // Global Mongoose connection caching for Vercel serverless re-use
 let cached = global.mongoose;
 if (!cached) {
   cached = global.mongoose = { conn: null, promise: null };
 }
 
-// Default URIs provide seamless continuity for live Vercel deployments until MONGODB_URI is configured in Vercel Dashboard
-const DEFAULT_MONGODB_URI = 'mongodb+srv://viththakan2001_db_user:VRaEHu2LvFtG9318@cluster0.4lmng0q.mongodb.net/haveitall_store?retryWrites=true&w=majority';
-const DIRECT_REPLICA_SET_URI = 'mongodb://viththakan2001_db_user:VRaEHu2LvFtG9318@ac-ds6hqly-shard-00-00.4lmng0q.mongodb.net:27017,ac-ds6hqly-shard-00-01.4lmng0q.mongodb.net:27017,ac-ds6hqly-shard-00-02.4lmng0q.mongodb.net:27017/haveitall_store?ssl=true&replicaSet=atlas-ds6hqly-shard-0&authSource=admin&retryWrites=true&w=majority';
-
 export const connectDB = async () => {
   if (cached.conn && (cached.conn.connection?.readyState >= 1 || mongoose.connection.readyState >= 1)) {
     return cached.conn;
   }
 
-  const primaryUri = process.env.MONGODB_URI || DEFAULT_MONGODB_URI;
-  const directFallbackUri = process.env.MONGODB_DIRECT_URI || DIRECT_REPLICA_SET_URI;
+  const primaryUri = process.env.MONGODB_URI;
+  const directFallbackUri = process.env.MONGODB_DIRECT_URI;
+
+  if (!primaryUri) {
+    throw new Error('MONGODB_URI environment variable is required to connect to MongoDB Atlas.');
+  }
 
   if (!cached.promise) {
     const opts = {

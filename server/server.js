@@ -64,11 +64,21 @@ const ALLOWED_ORIGINS = [
   'https://www.fdedomestic.com'
 ];
 
+const isProjectVercelPreview = (origin = '') => {
+  if (/^https:\/\/(?:haveitall|viththu)(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
+    return true;
+  }
+  if (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`) {
+    return true;
+  }
+  return false;
+};
+
 const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
     const isExplicitAllowed = ALLOWED_ORIGINS.includes(origin);
-    const isVercelPreview = origin.endsWith('.vercel.app');
+    const isVercelPreview = isProjectVercelPreview(origin);
     const isDevLocal = process.env.NODE_ENV !== 'production' && (
       origin.startsWith('http://localhost:') ||
       origin.startsWith('http://127.0.0.1:')
@@ -80,7 +90,7 @@ const corsOptions = {
     return callback(new Error(`CORS policy blocked access from origin ${origin}`));
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-access-token']
 };
 
@@ -96,6 +106,9 @@ app.use((req, res, next) => {
   res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('X-DNS-Prefetch-Control', 'off');
+  if (req.path.startsWith('/admin') || req.path.startsWith('/vendor') || req.path.startsWith('/dropshipper')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  }
   next();
 });
 
