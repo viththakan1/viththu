@@ -9,7 +9,10 @@ export const GoogleContinueButton = ({
 }) => {
   const { customerGoogleLogin, showToast } = useStore();
   const [isLoading, setIsLoading] = useState(false);
-  const hasClientId = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+  const hasClientId = Boolean(
+    import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+    '921177904004-kfulqas1agf7bnm57t85s5m0vgtv8v17.apps.googleusercontent.com'
+  );
 
   if (!hasClientId) {
     return (

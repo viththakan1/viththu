@@ -7,7 +7,9 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import App from './App';
 import './index.css';
 
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'google-oauth-unconfigured';
+const googleClientId =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '921177904004-kfulqas1agf7bnm57t85s5m0vgtv8v17.apps.googleusercontent.com';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

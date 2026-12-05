@@ -26,7 +26,10 @@ router.post('/google', authLimiter, async (req, res) => {
   try {
     await ensureDbConnected();
     const { credential } = req.body;
-    const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+    const googleClientId =
+      process.env.GOOGLE_CLIENT_ID ||
+      process.env.VITE_GOOGLE_CLIENT_ID ||
+      '921177904004-kfulqas1agf7bnm57t85s5m0vgtv8v17.apps.googleusercontent.com';
 
     if (!credential) {
       return res.status(400).json({ error: 'Google credential token is required' });
