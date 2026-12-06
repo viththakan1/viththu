@@ -9,18 +9,12 @@ export const generateUniqueProductSlug = async (model, text, currentDocId = null
   let counter = 1;
 
   while (true) {
-    const query = { slug: candidate };
-    if (currentDocId) {
-      if (mongoose.Types.ObjectId.isValid(currentDocId)) {
-        query._id = { $ne: currentDocId };
-      }
-      if (typeof currentDocId === 'string') {
-        query.id = { $ne: currentDocId };
-      }
-    }
-
-    const existing = await model.findOne(query).select('_id').lean();
-    if (!existing) {
+    const existing = await model.findOne({ slug: candidate }).select('_id id').lean();
+    if (
+      !existing ||
+      (currentDocId &&
+        (String(existing._id) === String(currentDocId) || existing.id === String(currentDocId)))
+    ) {
       return candidate;
     }
 
