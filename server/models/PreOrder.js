@@ -5,9 +5,15 @@ const PreOrderSchema = new mongoose.Schema({
   customerName: { type: String, required: true, trim: true },
   customerPhone: { type: String, required: true, trim: true },
   productId: { type: String, default: '' },
-  productName: { type: String, required: true, trim: true },
+  productName: { type: String, default: '', trim: true },
   productImage: { type: String, default: '' },
   quantity: { type: Number, default: 1, min: 1 },
+  products: [{
+    productId: { type: String, default: '' },
+    productName: { type: String, required: true, trim: true },
+    productImage: { type: String, default: '' },
+    quantity: { type: Number, default: 1, min: 1 }
+  }],
   notes: { type: String, default: '', trim: true },
   status: {
     type: String,

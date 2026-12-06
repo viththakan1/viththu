@@ -35,10 +35,7 @@ export const AdminPreOrders = () => {
   const [formData, setFormData] = useState({
     customerName: '',
     customerPhone: '',
-    productId: '',
-    productName: '',
-    productImage: '',
-    quantity: 1,
+    products: [],
     notes: '',
     status: 'Pending'
   });
@@ -81,19 +78,32 @@ export const AdminPreOrders = () => {
   }, [preOrders, searchTerm, statusFilter]);
 
   const handleSelectProduct = (p) => {
-    setFormData((prev) => ({
-      ...prev,
-      productId: p.id || p._id || '',
-      productName: p.name || '',
-      productImage: p.image || (p.images && p.images[0]) || ''
-    }));
-    setProductQuery(p.name || '');
+    const pid = p.id || p._id || '';
+    const pname = p.name || '';
+    const pimg = p.image || (p.images && p.images[0]) || '';
+    setFormData((prev) => {
+      const exists = prev.products.some(
+        (item) => (pid && item.productId === pid) || item.productName === pname
+      );
+      if (exists) {
+        return {
+          ...prev,
+          products: prev.products.filter(
+            (item) => !((pid && item.productId === pid) || item.productName === pname)
+          )
+        };
+      }
+      return {
+        ...prev,
+        products: [...prev.products, { productId: pid, productName: pname, productImage: pimg, quantity: 1 }]
+      };
+    });
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!formData.customerName.trim() || !formData.customerPhone.trim() || !formData.productName.trim()) {
-      showToast('Please enter customer name, phone number, and select a product.', 'error');
+    if (!formData.customerName.trim() || !formData.customerPhone.trim() || formData.products.length === 0) {
+      showToast('Please enter customer name, phone number, and select at least one product.', 'error');
       return;
     }
 
@@ -106,10 +116,7 @@ export const AdminPreOrders = () => {
       setFormData({
         customerName: '',
         customerPhone: '',
-        productId: '',
-        productName: '',
-        productImage: '',
-        quantity: 1,
+        products: [],
         notes: '',
         status: 'Pending'
       });
@@ -240,16 +247,34 @@ export const AdminPreOrders = () => {
                         </a>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5">
-                          {po.productImage ? (
-                            <img src={po.productImage} alt={po.productName} className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0" />
-                          ) : (
-                            <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                              <Package className="w-4 h-4 text-slate-400" />
-                            </div>
-                          )}
-                          <span className="font-medium text-slate-800 line-clamp-2">{po.productName}</span>
-                        </div>
+                        {Array.isArray(po.products) && po.products.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {po.products.map((item, idx) => (
+                              <div key={idx} className="flex items-center gap-2">
+                                {item.productImage ? (
+                                  <img src={item.productImage} alt={item.productName} className="w-7 h-7 rounded-md object-cover border border-slate-200 shrink-0" />
+                                ) : (
+                                  <div className="w-7 h-7 rounded-md bg-slate-100 flex items-center justify-center shrink-0">
+                                    <Package className="w-3.5 h-3.5 text-slate-400" />
+                                  </div>
+                                )}
+                                <span className="font-medium text-slate-800 line-clamp-1">{item.productName}</span>
+                                <span className="text-[10px] font-bold text-slate-500 shrink-0">×{item.quantity || 1}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2.5">
+                            {po.productImage ? (
+                              <img src={po.productImage} alt={po.productName} className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0" />
+                            ) : (
+                              <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                                <Package className="w-4 h-4 text-slate-400" />
+                              </div>
+                            )}
+                            <span className="font-medium text-slate-800 line-clamp-2">{po.productName}</span>
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4 font-semibold text-slate-700">{po.quantity || 1}</td>
                       <td className="py-3 px-4">
@@ -335,61 +360,102 @@ export const AdminPreOrders = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Select Product *</label>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Select Products * ({formData.products.length} selected)
+                </label>
                 <input
                   type="text"
                   value={productQuery}
-                  onChange={(e) => {
-                    setProductQuery(e.target.value);
-                    setFormData((prev) => ({ ...prev, productName: e.target.value, productId: '', productImage: '' }));
-                  }}
-                  placeholder="Search product by name or brand..."
+                  onChange={(e) => setProductQuery(e.target.value)}
+                  placeholder="Search product by name or brand to add..."
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-cyan-500"
                 />
-                {filteredProducts.length > 0 && (
-                  <div className="mt-1.5 max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50">
-                    {filteredProducts.map((p) => (
-                      <button
-                        key={p.id || p._id}
-                        type="button"
-                        onClick={() => handleSelectProduct(p)}
-                        className={`w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-cyan-50 transition-colors cursor-pointer ${
-                          formData.productId === (p.id || p._id) ? 'bg-cyan-50/90 font-semibold' : ''
-                        }`}
+
+                {formData.products.length > 0 && (
+                  <div className="mt-2 space-y-1.5 max-h-32 overflow-y-auto">
+                    {formData.products.map((item, idx) => (
+                      <div
+                        key={item.productId || idx}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-cyan-50 border border-cyan-200"
                       >
-                        {p.image && (
-                          <img src={p.image} alt={p.name} className="w-7 h-7 rounded-md object-cover shrink-0 border border-slate-200" />
-                        )}
-                        <span className="truncate flex-1 text-slate-800">{p.name}</span>
-                      </button>
+                        <span className="truncate flex-1 font-semibold text-slate-800">{item.productName}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <input
+                            type="number"
+                            min="1"
+                            value={item.quantity}
+                            onChange={(e) => {
+                              const qty = Math.max(1, Number(e.target.value) || 1);
+                              setFormData((prev) => ({
+                                ...prev,
+                                products: prev.products.map((p, i) => (i === idx ? { ...p, quantity: qty } : p))
+                              }));
+                            }}
+                            className="w-14 px-1.5 py-0.5 text-center border border-cyan-300 rounded-md bg-white font-semibold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                products: prev.products.filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="p-1 text-rose-600 hover:bg-rose-100 rounded-md cursor-pointer"
+                            title="Remove"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     ))}
+                  </div>
+                )}
+
+                {filteredProducts.length > 0 && (
+                  <div className="mt-1.5 max-h-36 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50">
+                    {filteredProducts.map((p) => {
+                      const pid = p.id || p._id || '';
+                      const isSelected = formData.products.some(
+                        (item) => (pid && item.productId === pid) || item.productName === p.name
+                      );
+                      return (
+                        <button
+                          key={pid || p.name}
+                          type="button"
+                          onClick={() => handleSelectProduct(p)}
+                          className={`w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-cyan-50 transition-colors cursor-pointer ${
+                            isSelected ? 'bg-cyan-50/90 font-semibold' : ''
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            readOnly
+                            className="rounded border-slate-300 text-cyan-600 pointer-events-none"
+                          />
+                          {p.image && (
+                            <img src={p.image} alt={p.name} className="w-7 h-7 rounded-md object-cover shrink-0 border border-slate-200" />
+                          )}
+                          <span className="truncate flex-1 text-slate-800">{p.name}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Quantity</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={formData.quantity}
-                    onChange={(e) => setFormData({ ...formData, quantity: Math.max(1, Number(e.target.value) || 1) })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Status</label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-cyan-500"
-                  >
-                    {STATUS_OPTIONS.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Status</label>
+                <select
+                  value={formData.status}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-cyan-500"
+                >
+                  {STATUS_OPTIONS.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
               </div>
 
               <div>

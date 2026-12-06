@@ -17,25 +17,48 @@ router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, re
 // POST create pre-order (Admin only)
 router.post('/', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
-    const { customerName, customerPhone, productId, productName, productImage, quantity, notes, status } = req.body || {};
+    const { customerName, customerPhone, productId, productName, productImage, quantity, products, notes, status } = req.body || {};
     if (!customerName || !String(customerName).trim()) {
       return res.status(400).json({ error: 'Customer name is required.' });
     }
     if (!customerPhone || !String(customerPhone).trim()) {
       return res.status(400).json({ error: 'Customer phone number is required.' });
     }
-    if (!productName || !String(productName).trim()) {
-      return res.status(400).json({ error: 'Product selection is required.' });
+
+    const normalizedProducts = Array.isArray(products) && products.length > 0
+      ? products
+          .filter((p) => p && String(p.productName || '').trim())
+          .map((p) => ({
+            productId: String(p.productId || '').trim(),
+            productName: String(p.productName || '').trim(),
+            productImage: String(p.productImage || '').trim(),
+            quantity: Math.max(1, Number(p.quantity) || 1)
+          }))
+      : (productName && String(productName).trim()
+          ? [{
+              productId: String(productId || '').trim(),
+              productName: String(productName).trim(),
+              productImage: String(productImage || '').trim(),
+              quantity: Math.max(1, Number(quantity) || 1)
+            }]
+          : []);
+
+    if (normalizedProducts.length === 0) {
+      return res.status(400).json({ error: 'At least one product must be selected.' });
     }
+
+    const firstProd = normalizedProducts[0];
+    const totalQty = normalizedProducts.reduce((sum, p) => sum + (p.quantity || 1), 0);
 
     const doc = await PreOrder.create({
       id: `pre-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       customerName: String(customerName).trim(),
       customerPhone: String(customerPhone).trim(),
-      productId: String(productId || '').trim(),
-      productName: String(productName).trim(),
-      productImage: String(productImage || '').trim(),
-      quantity: Math.max(1, Number(quantity) || 1),
+      productId: firstProd.productId,
+      productName: normalizedProducts.map((p) => p.productName).join(', '),
+      productImage: firstProd.productImage,
+      quantity: totalQty,
+      products: normalizedProducts,
       notes: String(notes || '').trim(),
       status: ['Pending', 'Notified', 'Fulfilled', 'Cancelled'].includes(status) ? status : 'Pending'
     });
