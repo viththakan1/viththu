@@ -201,16 +201,6 @@ export const LiveSearchBar = ({ className = '', isMobile = false, onCloseMobile 
               </span>
               <div className="flex items-center gap-2">
                 <span className="hidden sm:inline text-[10px] text-slate-400">Click a brand or product to open</span>
-                <button
-                  type="button"
-                  onClick={handleCloseSearch}
-                  className="px-2 py-1 rounded-lg hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1 font-bold text-xs cursor-pointer bg-white border border-slate-200/80 shadow-2xs"
-                  title="Exit live search"
-                  aria-label="Exit live search"
-                >
-                  <span>Close</span>
-                  <X className="w-3.5 h-3.5 text-slate-600" />
-                </button>
               </div>
             </div>
 
