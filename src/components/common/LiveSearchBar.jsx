@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
 import { getProductPath, getBrandPath } from '../../utils/productUrl';
+import { searchCatalog } from '../../utils/searchHelpers';
 import { proxyImageUrl } from '../../utils/imageProxy';
 import {
   Search,
@@ -60,13 +61,10 @@ export const LiveSearchBar = ({ className = '', isMobile = false, onCloseMobile 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Matching brands only (exclusive to Brands)
-  const matchingBrands = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  const allBrands = useMemo(() => {
     const seen = new Set();
     const brandList = [];
 
-    // Add registered brands from context
     (brands || []).forEach((b) => {
       if (b?.name && !seen.has(b.name.toLowerCase())) {
         seen.add(b.name.toLowerCase());
@@ -74,7 +72,6 @@ export const LiveSearchBar = ({ className = '', isMobile = false, onCloseMobile 
       }
     });
 
-    // Also include any brands found in products that might not be registered
     (products || []).forEach((p) => {
       if (p?.brand && !seen.has(p.brand.toLowerCase())) {
         seen.add(p.brand.toLowerCase());
@@ -88,33 +85,31 @@ export const LiveSearchBar = ({ className = '', isMobile = false, onCloseMobile 
       }
     });
 
-    if (!q) {
-      return brandList.slice(0, 6);
-    }
+    return brandList;
+  }, [brands, products]);
 
-    return brandList.filter((b) =>
-      b.name.toLowerCase().includes(q) ||
-      (b.origin && b.origin.toLowerCase().includes(q)) ||
-      (b.description && b.description.toLowerCase().includes(q))
-    ).slice(0, 8);
-  }, [query, brands, products]);
+  const catalogSearch = useMemo(() => {
+    const q = query.trim();
+    if (!q) return null;
+    return searchCatalog(q, products, allBrands);
+  }, [query, products, allBrands]);
+
+  // Matching brands only (exclusive to Brands)
+  const matchingBrands = useMemo(() => {
+    if (!catalogSearch) {
+      return allBrands.slice(0, 6);
+    }
+    return catalogSearch.matchedBrands.slice(0, 8);
+  }, [catalogSearch, allBrands]);
 
   // Live filter products only (exclusive to Products)
   const liveResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) {
+    if (!catalogSearch) {
       // Show featured / top products when query is empty
       return products.filter((p) => p.featured || p.badge).slice(0, 6);
     }
-    return products.filter((p) =>
-      p.name.toLowerCase().includes(q) ||
-      (p.brand && p.brand.toLowerCase().includes(q)) ||
-      (p.category && p.category.toLowerCase().includes(q)) ||
-      (p.formulation && p.formulation.toLowerCase().includes(q)) ||
-      (p.fabric && p.fabric.toLowerCase().includes(q)) ||
-      (p.description && p.description.toLowerCase().includes(q))
-    ).slice(0, 8);
-  }, [query, products]);
+    return catalogSearch.matchedProducts.slice(0, 8);
+  }, [catalogSearch, products]);
 
   // Count products for each brand
   const getBrandCount = (brandName) => {

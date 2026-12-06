@@ -1,6 +1,8 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import { Product, generateUniqueProductSlug } from '../models/Product.js';
+import { Brand } from '../models/Brand.js';
+import { searchCatalog } from '../../src/utils/searchHelpers.js';
 import { toSlug, createSlug } from '../utils/slug.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 import { escapeRegex } from '../utils/sanitize.js';
@@ -21,19 +23,12 @@ router.get('/', async (req, res) => {
     if (inStock === 'true') {
       query.inStock = true;
     }
-    if (search && String(search).trim()) {
-      const safeSearch = escapeRegex(String(search).trim());
-      query.$or = [
-        { name: { $regex: safeSearch, $options: 'i' } },
-        { description: { $regex: safeSearch, $options: 'i' } },
-        { category: { $regex: safeSearch, $options: 'i' } },
-        { brand: { $regex: safeSearch, $options: 'i' } },
-        { formulation: { $regex: safeSearch, $options: 'i' } },
-        { fabric: { $regex: safeSearch, $options: 'i' } }
-      ];
-    }
-
     let products = await Product.find(query).sort({ createdAt: -1 }).lean();
+
+    if (search && String(search).trim()) {
+      const allBrands = await Brand.find({}).select('name').lean();
+      products = searchCatalog(String(search), products, allBrands).matchedProducts;
+    }
 
     // Category filter with toSlug support
     if (category && category !== 'All') {
