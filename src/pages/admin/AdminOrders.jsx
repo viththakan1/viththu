@@ -58,6 +58,10 @@ export const AdminOrders = () => {
   const [editingOrder, setEditingOrder] = useState(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    refreshOrders?.();
+  }, []);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedItemIndices, setSelectedItemIndices] = useState([]);
   const [isArrangingDelivery, setIsArrangingDelivery] = useState(false);

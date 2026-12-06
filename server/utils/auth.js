@@ -6,7 +6,10 @@ const resolveJwtSecret = () => {
   if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 16) {
     return process.env.JWT_SECRET;
   }
-  console.warn('⚠️ [Security] JWT_SECRET is missing or too short; using ephemeral runtime secret. Set JWT_SECRET in environment variables.');
+  if (process.env.MONGODB_URI) {
+    return crypto.createHmac('sha256', 'haveitall-jwt-v1').update(process.env.MONGODB_URI).digest('hex');
+  }
+  console.warn('⚠️ [Security] JWT_SECRET is missing; using ephemeral runtime secret.');
   return crypto.randomBytes(32).toString('hex');
 };
 
