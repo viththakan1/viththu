@@ -34,6 +34,7 @@ const AdminBrands = lazy(() => import('./pages/admin/AdminBrands').then(m => ({ 
 const AdminOrders = lazy(() => import('./pages/admin/AdminOrders').then(m => ({ default: m.AdminOrders })));
 const AdminProductAnalytics = lazy(() => import('./pages/admin/AdminProductAnalytics').then(m => ({ default: m.AdminProductAnalytics })));
 const AdminCoupons = lazy(() => import('./pages/admin/AdminCoupons').then(m => ({ default: m.AdminCoupons })));
+const AdminPreOrders = lazy(() => import('./pages/admin/AdminPreOrders').then(m => ({ default: m.AdminPreOrders })));
 const AdminVendors = lazy(() => import('./pages/admin/AdminVendors').then(m => ({ default: m.AdminVendors })));
 const AdminDropshippers = lazy(() => import('./pages/admin/AdminDropshippers').then(m => ({ default: m.AdminDropshippers })));
 const AdminBanners = lazy(() => import('./pages/admin/AdminBanners').then(m => ({ default: m.AdminBanners })));
@@ -139,6 +140,7 @@ export function App() {
             <Route path="orders" element={<AdminOrders />} />
             <Route path="product-analytics" element={<AdminProductAnalytics />} />
             <Route path="coupons" element={<AdminCoupons />} />
+            <Route path="pre-orders" element={<AdminPreOrders />} />
             <Route path="vendors" element={<AdminVendors />} />
             <Route path="dropshippers" element={<AdminDropshippers />} />
             <Route path="banners" element={<AdminBanners />} />

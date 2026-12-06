@@ -132,6 +132,12 @@ export const api = {
   createCoupon: (data) => request('/coupons', { method: 'POST', body: JSON.stringify(data) }),
   updateCoupon: (id, data) => request(`/coupons/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteCoupon: (id) => request(`/coupons/${id}`, { method: 'DELETE' }),
+
+  // Pre-Orders (Admin)
+  getPreOrders: () => request('/pre-orders'),
+  createPreOrder: (data) => request('/pre-orders', { method: 'POST', body: JSON.stringify(data) }),
+  updatePreOrder: (id, data) => request(`/pre-orders/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deletePreOrder: (id) => request(`/pre-orders/${id}`, { method: 'DELETE' }),
   validateCoupon: (code, items) => request('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, items }) }),
 
   // Vendors

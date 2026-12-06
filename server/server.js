@@ -37,6 +37,7 @@ import customersRouter from './routes/customers.js';
 import authRouter from './routes/auth.js';
 import adminRouter, { ensureAdminExists } from './routes/admin.js';
 import couponsRouter from './routes/coupons.js';
+import preOrdersRouter from './routes/preOrders.js';
 import courierRouter from './routes/courier.js';
 import imageProxyRouter from './routes/imageProxy.js';
 import { backfillProductSlugs } from './utils/backfillSlugs.js';
@@ -214,6 +215,7 @@ app.use('/api/customers', customersRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/coupons', couponsRouter);
+app.use('/api/pre-orders', preOrdersRouter);
 app.use(['/api/courier', '/courier', '/api/fardar', '/fardar'], courierRouter);
 app.use(['/api/image-proxy', '/image-proxy'], imageProxyRouter);
 

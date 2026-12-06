@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
 import {
   LayoutDashboard,
+  Clock,
   Package,
   Layers,
   Award,
@@ -96,6 +97,7 @@ export const AdminLayout = () => {
     },
     { name: 'Product Analytics', path: '/admin/product-analytics', icon: <BarChart2 className="w-4 h-4" /> },
     { name: 'Coupons', path: '/admin/coupons', icon: <Ticket className="w-4 h-4" /> },
+    { name: 'Pre-Orders', path: '/admin/pre-orders', icon: <Clock className="w-4 h-4" /> },
     {
       name: 'Vendors',
       path: '/admin/vendors',
