@@ -73,7 +73,13 @@ router.get('/public', async (req, res) => {
       .lean();
 
     const active = coupons.filter((c) => {
-      if (c.expiresAt && new Date(c.expiresAt) < now) return false;
+      if (c.expiresAt) {
+        const expStr = String(c.expiresAt).trim();
+        const expDate = /^\d{4}-\d{2}-\d{2}$/.test(expStr)
+          ? new Date(`${expStr}T23:59:59.999Z`)
+          : new Date(expStr);
+        if (!Number.isNaN(expDate.getTime()) && expDate < now) return false;
+      }
       if (c.usageLimit > 0 && (c.usedCount || 0) >= c.usageLimit) return false;
       return true;
     });
