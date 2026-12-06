@@ -278,7 +278,7 @@ export const BrandPage = () => {
         schema={schemaStructuredData}
       />
       {/* Brand Product Banner */}
-      <section className="relative h-[35vh] min-h-[250px] sm:min-h-[290px] md:min-h-[340px] max-h-[440px] w-full overflow-hidden bg-slate-900 select-none">
+      <section className="relative h-[20vh] min-h-[140px] sm:h-[35vh] sm:min-h-[290px] md:min-h-[340px] max-h-[440px] w-full overflow-hidden bg-slate-900 select-none">
         {/* Background Banner Image or High-Contrast Brand Header */}
         {bannerImage ? (
           <img
