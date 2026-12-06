@@ -19,7 +19,13 @@ const COSMETICS_SUBCATEGORIES = [
   { id: 'lipsticks', name: 'Lipsticks', label: 'Lipsticks', icon: '💄' },
   { id: 'lip-balms', name: 'Lip Balms', label: 'Lip Balms', icon: '💋' },
   { id: 'toners', name: 'Toners', label: 'Toners', icon: '🌿' },
-  { id: 'strobe-creams', name: 'Strobe Creams', label: 'Strobe Creams', icon: '✨' }
+  { id: 'strobe-creams', name: 'Strobe Creams', label: 'Strobe Creams', icon: '✨' },
+  { id: 'roll-on-deodorants', name: 'Roll-on & Deodorants', label: 'Roll-on & Deodorants', icon: '🧴' },
+  { id: 'creams', name: 'Creams', label: 'Creams', icon: '🧴' },
+  { id: 'eye-care', name: 'Eye Care', label: 'Eye Care', icon: '👁️' },
+  { id: 'shampoo-conditioners', name: 'Shampoo & Conditioners', label: 'Shampoo & Conditioners', icon: '🧴' },
+  { id: 'sprays', name: 'Sprays', label: 'Sprays', icon: '💨' },
+  { id: 'makeup', name: 'Makeup', label: 'Makeup', icon: '💄' }
 ];
 
 const FASHION_SUBCATEGORIES = [
