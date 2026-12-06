@@ -385,6 +385,9 @@ export const buildProductImageAlt = (product = {}, index = 0) => {
  * - Dual spelling for Re'equil (Reequil) & Chicnutrix (Chic Nutrix)
  */
 export const buildBrandSeoTitle = (brand = {}) => {
+  if (brand?.metaTitle && brand.metaTitle.trim()) {
+    return brand.metaTitle.trim();
+  }
   const rawName = normalizeBrandSpelling(brand?.name || 'Brand');
   const dualName = applyDualBrandSpelling(rawName);
   const full = `Buy ${dualName} Products in Sri Lanka | haveitall.lk`;

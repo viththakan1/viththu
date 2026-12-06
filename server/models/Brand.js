@@ -9,6 +9,8 @@ const BrandSchema = new mongoose.Schema({
   origin: { type: String, default: '' },
   slug: { type: String, index: true },
   category: { type: String, default: 'Cosmetics' },
+  metaTitle: { type: String, default: '' },
+  metaDescription: { type: String, default: '' },
   featured: { type: Boolean, default: false },
   faqs: [{
     q: { type: String },

@@ -26,6 +26,7 @@ import {
   Check
 } from 'lucide-react';
 import { processImageFor4K, optimizeBannerImage } from '../../utils/imageOptimizer';
+import { buildBrandSeoTitle, buildBrandMetaDescription } from '../../utils/productSeo';
 
 export const AdminBrands = () => {
   const { brands, setBrands, products, addBrand, updateBrand, deleteBrand, bulkAddBrands, showToast } = useStore();
@@ -61,6 +62,8 @@ export const AdminBrands = () => {
     banner: '',
     description: '',
     origin: '',
+    metaTitle: '',
+    metaDescription: '',
     featured: false,
     faqs: []
   };
@@ -82,6 +85,8 @@ export const AdminBrands = () => {
       banner: brand.banner || '',
       description: brand.description || '',
       origin: brand.origin || '',
+      metaTitle: brand.metaTitle || '',
+      metaDescription: brand.metaDescription || '',
       featured: Boolean(brand.featured),
       faqs: Array.isArray(brand.faqs) && brand.faqs.length > 0 ? brand.faqs : []
     });
@@ -1049,6 +1054,65 @@ export const AdminBrands = () => {
                       </div>
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* Automated SEO & Google Search Snippet Preview */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-cyan-600" />
+                    <span className="text-xs font-bold text-slate-800">SEO &amp; Google Search Preview</span>
+                  </div>
+                  <span className="text-[10px] text-cyan-700 font-semibold bg-cyan-100/60 px-2 py-0.5 rounded-md">
+                    {formData.metaTitle || formData.metaDescription ? 'Custom / Auto' : 'Auto-Generated'}
+                  </span>
+                </div>
+
+                {/* Live Google Search Card Preview */}
+                <div className="p-3 bg-white rounded-lg border border-slate-200 text-left space-y-1 shadow-xs">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-sans">
+                    <span className="font-semibold text-slate-700">haveitall.lk</span>
+                    <span>&rsaquo; brand &rsaquo; {formData.name ? formData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : 'brand-slug'}</span>
+                  </div>
+                  <div className="text-sm font-semibold text-blue-700 hover:underline cursor-pointer truncate">
+                    {formData.metaTitle || (formData.name
+                      ? buildBrandSeoTitle({ name: formData.name })
+                      : 'Buy Brand Products in Sri Lanka | haveitall.lk')}
+                  </div>
+                  <div className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                    {formData.metaDescription || (formData.name
+                      ? buildBrandMetaDescription({ name: formData.name }, [])
+                      : 'Shop 100% authentic skincare & beauty in Sri Lanka. Ready stock with islandwide COD at haveitall.lk.')}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
+                      Custom SEO Meta Title (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.metaTitle}
+                      onChange={e => setFormData({ ...formData, metaTitle: e.target.value })}
+                      placeholder={formData.name ? buildBrandSeoTitle({ name: formData.name }) : 'Auto-generated from brand name'}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-cyan-500 bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
+                      Custom SEO Meta Description (Optional)
+                    </label>
+                    <textarea
+                      rows="2"
+                      value={formData.metaDescription}
+                      onChange={e => setFormData({ ...formData, metaDescription: e.target.value })}
+                      placeholder={formData.name ? buildBrandMetaDescription({ name: formData.name }, []) : 'Leave blank to auto-generate from brand name and products'}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-cyan-500 bg-white resize-y"
+                    />
+                  </div>
                 </div>
               </div>
 
