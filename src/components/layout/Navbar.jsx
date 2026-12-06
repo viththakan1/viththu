@@ -579,13 +579,14 @@ export const Navbar = () => {
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu with embedded Live Search Bar */}
+        {/* Always-visible Mobile Search Bar between Header and Hero */}
+        <div className="md:hidden border-t border-slate-100 bg-white/95 px-3 py-2">
+          <LiveSearchBar isMobile={true} />
+        </div>
+
+        {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-slate-100 bg-white px-4 pt-3 pb-6 space-y-3 shadow-xl animate-in slide-in-from-top duration-200">
-            {/* Search bar inside mobile menu */}
-            <div className="pb-2.5 pt-1 border-b border-slate-100">
-              <LiveSearchBar isMobile={true} onCloseMobile={() => setMobileMenuOpen(false)} />
-            </div>
 
             {navLinks.map((link) => {
               if (link.name === 'Brand' || link.name === 'Brands') {
