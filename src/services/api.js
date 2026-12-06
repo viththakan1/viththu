@@ -127,6 +127,7 @@ export const api = {
   updateSettings: (data) => request('/settings', { method: 'PUT', body: JSON.stringify(data) }),
 
   // Coupons
+  getPublicCoupons: () => request('/coupons/public'),
   getCoupons: () => request('/coupons'),
   createCoupon: (data) => request('/coupons', { method: 'POST', body: JSON.stringify(data) }),
   updateCoupon: (id, data) => request(`/coupons/${id}`, { method: 'PUT', body: JSON.stringify(data) }),

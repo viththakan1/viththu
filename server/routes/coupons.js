@@ -63,6 +63,27 @@ const DEFAULT_FALLBACK_COUPONS = {
   }
 };
 
+// GET active public coupons (for product page offer badges)
+router.get('/public', async (req, res) => {
+  try {
+    await ensureDbConnected();
+    const now = new Date();
+    const coupons = await Coupon.find({ isActive: { $ne: false } })
+      .select('id code description discountType discountValue scope targetProductIds targetBrands targetCategories minOrderAmount maxDiscountAmount expiresAt usageLimit usedCount')
+      .lean();
+
+    const active = coupons.filter((c) => {
+      if (c.expiresAt && new Date(c.expiresAt) < now) return false;
+      if (c.usageLimit > 0 && (c.usedCount || 0) >= c.usageLimit) return false;
+      return true;
+    });
+
+    res.json(active);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load public coupons' });
+  }
+});
+
 // GET all coupons (Admin only)
 router.get('/', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {

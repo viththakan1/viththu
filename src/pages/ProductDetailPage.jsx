@@ -226,6 +226,16 @@ export const ProductDetailPage = () => {
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
   const [quantity, setQuantity] = useState(1);
+  const [publicCoupons, setPublicCoupons] = useState([]);
+  const [copiedCouponCode, setCopiedCouponCode] = useState('');
+
+  useEffect(() => {
+    api.getPublicCoupons()
+      .then((data) => {
+        if (Array.isArray(data)) setPublicCoupons(data);
+      })
+      .catch(() => {});
+  }, []);
   const [activeTab, setActiveTab] = useState('description');
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -792,6 +802,68 @@ export const ProductDetailPage = () => {
               {product.inStock ? 'In Stock (Ready to Dispatch)' : 'Pre-order Available'}
             </span>
           </div>
+
+          {/* Available Coupons for this Product */}
+          {(() => {
+            const applicable = publicCoupons.filter((c) => {
+              if (!c || c.isActive === false) return false;
+              if (c.scope === 'all') return true;
+              if (c.scope === 'product') {
+                return (c.targetProductIds || []).some(
+                  (id) => String(id) === String(product.id) || String(id) === String(product._id)
+                );
+              }
+              if (c.scope === 'brand') {
+                return (c.targetBrands || []).some(
+                  (b) => String(b).toLowerCase() === String(product.brand || '').toLowerCase()
+                );
+              }
+              if (c.scope === 'category') {
+                return (c.targetCategories || []).some(
+                  (cat) => String(cat).toLowerCase() === String(product.category || '').toLowerCase()
+                );
+              }
+              return false;
+            });
+            if (applicable.length === 0) return null;
+            return (
+              <div className="space-y-2">
+                {applicable.map((c) => (
+                  <div
+                    key={c.id || c.code}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-xs"
+                  >
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold tracking-wide font-mono border border-amber-300/70">
+                        {c.code}
+                      </span>
+                      <span className="font-semibold text-slate-800">
+                        {c.discountType === 'fixed'
+                          ? `${formatPrice(c.discountValue)} OFF`
+                          : `${c.discountValue}% OFF`}
+                      </span>
+                      {c.minOrderAmount > 0 && (
+                        <span className="text-slate-500">
+                          (Min. order {formatPrice(c.minOrderAmount)})
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(c.code);
+                        setCopiedCouponCode(c.code);
+                        setTimeout(() => setCopiedCouponCode(''), 2000);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] shrink-0 transition-colors cursor-pointer"
+                    >
+                      {copiedCouponCode === c.code ? 'Copied!' : 'Copy Code'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Colour Shade Card Selector (shown only for colour-shade products) */}
           {showColors && colorOptions.length > 0 && (
