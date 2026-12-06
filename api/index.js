@@ -31,6 +31,7 @@ import reviewsRouter from '../server/routes/reviews.js';
 import customersRouter from '../server/routes/customers.js';
 import authRouter from '../server/routes/auth.js';
 import adminRouter from '../server/routes/admin.js';
+import couponsRouter from '../server/routes/coupons.js';
 import courierRouter from '../server/routes/courier.js';
 import imageProxyRouter from '../server/routes/imageProxy.js';
 import { backfillProductSlugs } from '../server/utils/backfillSlugs.js';
@@ -209,6 +210,7 @@ app.use(['/api/reviews', '/reviews'], reviewsRouter);
 app.use(['/api/customers', '/customers'], customersRouter);
 app.use(['/api/auth', '/auth'], authRouter);
 app.use(['/api/admin', '/admin'], adminRouter);
+app.use(['/api/coupons', '/coupons'], couponsRouter);
 app.use(['/api/courier', '/courier', '/api/fardar', '/fardar'], courierRouter);
 app.use(['/api/image-proxy', '/image-proxy'], imageProxyRouter);
 
