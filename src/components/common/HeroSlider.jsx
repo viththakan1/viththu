@@ -108,7 +108,7 @@ export const HeroSlider = ({ page = 'Home' }) => {
 
   if (loading && (!banners || banners.length === 0)) {
     return (
-      <div className="relative w-full h-[60vh] sm:h-[70vh] md:h-[80vh] lg:h-[83vh] min-h-[360px] overflow-hidden bg-gradient-to-r from-[#064e3b] via-[#0b3b30] to-[#042f24] select-none border-b border-emerald-900/20 animate-pulse">
+      <div className="relative w-full h-[35vh] sm:h-[70vh] md:h-[80vh] lg:h-[83vh] min-h-[240px] sm:min-h-[360px] overflow-hidden bg-gradient-to-r from-[#064e3b] via-[#0b3b30] to-[#042f24] select-none border-b border-emerald-900/20 animate-pulse">
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-amber-300/10 to-transparent animate-shimmer pointer-events-none" />
       </div>
     );
@@ -118,7 +118,7 @@ export const HeroSlider = ({ page = 'Home' }) => {
 
   return (
     <div
-      className="relative w-full h-[60vh] sm:h-[70vh] md:h-[80vh] lg:h-[83vh] min-h-[360px] overflow-hidden bg-slate-900 select-none group"
+      className="relative w-full h-[35vh] sm:h-[70vh] md:h-[80vh] lg:h-[83vh] min-h-[240px] sm:min-h-[360px] overflow-hidden bg-slate-900 select-none group"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onTouchStart={handleTouchStart}
