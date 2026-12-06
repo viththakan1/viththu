@@ -68,11 +68,12 @@ router.get('/public', async (req, res) => {
   try {
     await ensureDbConnected();
     const now = new Date();
-    const coupons = await Coupon.find({ isActive: { $ne: false } })
-      .select('id code description discountType discountValue scope targetProductIds targetBrands targetCategories minOrderAmount maxDiscountAmount expiresAt usageLimit usedCount')
+    const coupons = await Coupon.find({})
+      .select('id code description discountType discountValue scope targetProductIds targetBrands targetCategories minOrderAmount maxDiscountAmount expiresAt usageLimit usedCount isActive')
       .lean();
 
     const active = coupons.filter((c) => {
+      if (c.isActive === false) return false;
       if (c.expiresAt) {
         const expStr = String(c.expiresAt).trim();
         const expDate = /^\d{4}-\d{2}-\d{2}$/.test(expStr)
