@@ -66,35 +66,28 @@ export const searchCatalog = (query, products = [], brands = []) => {
     return tokens.some((qt) => brandWords.some((bw) => isTokenMatch(qt, bw)));
   });
 
-  const matchedBrandNames = new Set(matchedBrands.map((b) => normalizeText(b.name)));
-
-  // 2. Restrict candidate products to matched brands if any brand matched
-  const candidates =
-    matchedBrandNames.size > 0
-      ? products.filter((p) => matchedBrandNames.has(normalizeText(p?.brand || '')))
-      : products;
-
-  // 3. Score eligible products using ONLY normalizeText(product.name)
+  // 2. Strict AND title-only product filtering (ONLY normalizeText(product.name))
   const scored = [];
-  for (const product of candidates) {
-    const titleWords = normalizeText(product?.name || '').split(' ').filter(Boolean);
+  for (const product of products) {
+    const normalizedTitle = normalizeText(product?.name || '');
+    const titleWords = normalizedTitle.split(' ').filter(Boolean);
     if (titleWords.length === 0) continue;
 
-    let matchedTokenCount = 0;
-    for (const qt of tokens) {
-      if (titleWords.some((tw) => isTokenMatch(qt, tw))) {
-        matchedTokenCount++;
-      }
-    }
+    const allTokensMatch = tokens.every((qt) =>
+      titleWords.some((tw) => isTokenMatch(qt, tw))
+    );
+    if (!allTokensMatch) continue;
 
-    if (matchedTokenCount === 0) continue;
+    // Rank by how early the first query token appears in product.name
+    const firstToken = tokens[0];
+    const firstWordIdx = titleWords.findIndex((tw) => isTokenMatch(firstToken, tw));
+    const charPos = normalizedTitle.indexOf(firstToken);
+    const rank = firstWordIdx >= 0 ? firstWordIdx : (charPos >= 0 ? charPos : 999);
 
-    const score =
-      matchedTokenCount * 10 + (matchedTokenCount === tokens.length ? 25 : 0);
-    scored.push({ product, score });
+    scored.push({ product, rank });
   }
 
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => a.rank - b.rank);
 
   return {
     matchedBrands,
