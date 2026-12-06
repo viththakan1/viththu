@@ -199,27 +199,6 @@ export const HeroSlider = ({ page = 'Home' }) => {
           })}
         </div>
       )}
-
-      {/* Dynamic Countdown Progress Line at top */}
-      {slides.length > 1 && !isHovered && (
-        <div className="absolute top-0 left-0 right-0 h-1 bg-black/20 z-20">
-          <div
-            key={`${currentIndex}-${intervalSeconds}`}
-            className="h-full bg-white/70"
-            style={{
-              animation: `progressTimer ${intervalSeconds}s linear forwards`
-            }}
-          />
-        </div>
-      )}
-
-      {/* Dynamic Animation Keyframe */}
-      <style>{`
-        @keyframes progressTimer {
-          from { width: 0%; }
-          to { width: 100%; }
-        }
-      `}</style>
     </div>
   );
 };
