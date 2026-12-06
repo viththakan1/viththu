@@ -5,7 +5,6 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { injectSpeedInsights } from '@vercel/speed-insights';
 import { StoreProvider } from './context/StoreContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { injectSpeedInsights } from '@vercel/speed-insights';
 import App from './App';
 import './index.css';
 
