@@ -113,7 +113,8 @@ export const AdminProducts = () => {
     hasExpiryDate: false,
     expiryDate: '',
     seoTitle: '',
-    seoDescription: ''
+    seoDescription: '',
+    faqs: []
   };
 
   const [formData, setFormData] = useState(initialForm);
@@ -522,7 +523,8 @@ export const AdminProducts = () => {
       hasExpiryDate: Boolean(p.hasExpiryDate || p.expiryDate),
       expiryDate: p.expiryDate || '',
       seoTitle: p.seoTitle || '',
-      seoDescription: p.seoDescription || ''
+      seoDescription: p.seoDescription || '',
+      faqs: Array.isArray(p.faqs) ? p.faqs : []
     });
     setNewImageUrl('');
     setColorInput('');
@@ -2203,6 +2205,78 @@ export const AdminProducts = () => {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* Product Q&A / FAQs Section */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800">Product Q&amp;A / FAQs (Optional)</span>
+                    <p className="text-[11px] text-slate-500">Add common customer questions &amp; answers shown on the product page.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        faqs: [...(prev.faqs || []), { q: '', a: '' }]
+                      }))
+                    }
+                    className="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    + Add Q&amp;A
+                  </button>
+                </div>
+
+                {Array.isArray(formData.faqs) && formData.faqs.length > 0 && (
+                  <div className="space-y-2.5">
+                    {formData.faqs.map((faq, idx) => (
+                      <div key={idx} className="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-slate-600">Q&amp;A #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                faqs: (prev.faqs || []).filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={faq.q || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormData((prev) => ({
+                              ...prev,
+                              faqs: (prev.faqs || []).map((item, i) => (i === idx ? { ...item, q: val } : item))
+                            }));
+                          }}
+                          placeholder="Question (e.g., Is this suitable for oily skin?)"
+                          className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-cyan-500 bg-white"
+                        />
+                        <textarea
+                          rows="2"
+                          value={faq.a || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormData((prev) => ({
+                              ...prev,
+                              faqs: (prev.faqs || []).map((item, i) => (i === idx ? { ...item, a: val } : item))
+                            }));
+                          }}
+                          placeholder="Answer..."
+                          className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-cyan-500 bg-white resize-y"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-2 pt-2">

@@ -76,6 +76,10 @@ const ProductSchema = new mongoose.Schema({
   hasExpiryDate: { type: Boolean, default: false },
   seoTitle: { type: String, default: '' },
   seoDescription: { type: String, default: '' },
+  faqs: [{
+    q: { type: String },
+    a: { type: String }
+  }],
   views: { type: Number, default: 0 },
   lastViewedAt: { type: Date, default: null }
 }, {
