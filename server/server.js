@@ -189,6 +189,17 @@ app.get('/api/bootstrap', optionalAuth, async (req, res) => {
 });
 
 // API Routes
+// Vercel Edge & browser cache headers for public read-only catalog vs private endpoints
+app.use((req, res, next) => {
+  if (req.method === 'GET' && /^\/api\/(products|brands|categories)(\/|$)/.test(req.path)) {
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  } else if (/^\/api\/(orders|auth|users|customers|admin)(\/|$)/.test(req.path)) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
+  next();
+});
+
 app.use('/api/products', productsRouter);
 app.use('/api/categories', categoriesRouter);
 app.use('/api/brands', brandsRouter);
