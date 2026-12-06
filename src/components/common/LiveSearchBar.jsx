@@ -200,7 +200,7 @@ export const LiveSearchBar = ({ className = '', isMobile = false, onCloseMobile 
             </div>
 
           {/* 2-Column Layout: Brands (Left) & Products (Right) */}
-          <div className="grid grid-cols-1 md:grid-cols-12 max-h-[460px] overflow-y-auto">
+          <div className="grid grid-cols-1 md:grid-cols-12 max-h-[42vh] sm:max-h-[460px] overflow-y-auto overscroll-contain">
             {/* Left Column: BRANDS ONLY */}
             <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-slate-100 bg-slate-50/70 p-3.5 space-y-3">
               <div className="flex items-center justify-between pb-1">
