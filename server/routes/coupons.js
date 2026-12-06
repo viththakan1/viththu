@@ -183,11 +183,8 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req,
       if (!payload.code) {
         return res.status(400).json({ error: 'Coupon code cannot be empty.' });
       }
-      const duplicate = await Coupon.findOne({
-        code: payload.code,
-        id: { $ne: req.params.id }
-      }).lean();
-      if (duplicate) {
+      const duplicate = await Coupon.findOne({ code: payload.code }).select('_id id').lean();
+      if (duplicate && String(duplicate._id) !== String(req.params.id) && duplicate.id !== String(req.params.id)) {
         return res.status(409).json({ error: `Another coupon already uses code "${payload.code}".` });
       }
     }
