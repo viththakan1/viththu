@@ -1,5 +1,5 @@
 /**
- * Shared dynamic SEO & Structured Data helper for HaveItAll.lk product pages.
+ * Shared dynamic SEO & Structured Data helper for haveitall.lk product pages.
  * Consumed identically by Node/Vercel SSR (`server/utils/seoRenderer.js`) and
  * hydrated React (`src/pages/ProductDetailPage.jsx`) for 100% SSR/CSR parity.
  */
@@ -17,19 +17,28 @@ const SPELLING_SWAPS = [
 
 const cleanWhitespace = (str = '') => String(str || '').replace(/\s+/g, ' ').trim();
 
+/**
+ * Normalizes known brand spelling inconsistencies in product titles & descriptions.
+ */
+export const normalizeBrandSpelling = (str = '') => {
+  return cleanWhitespace(str)
+    .replace(/\bRE['’]?\s*EQUIL\b/gi, "Re'equil")
+    .replace(/\bReequil\b/gi, "Re'equil")
+    .replace(/\bChic\s+Nutrix\b/gi, 'Chicnutrix')
+    .replace(/\bOziva\b/gi, 'OZiva');
+};
+
 const normalizeBrandPrefix = (name = '', brand = '') => {
-  const cleanName = cleanWhitespace(name);
-  const cleanBrand = cleanWhitespace(brand);
+  const cleanName = normalizeBrandSpelling(name);
+  const cleanBrand = normalizeBrandSpelling(brand);
   if (!cleanBrand || BRAND_GENERIC_SET.has(cleanBrand.toLowerCase())) {
     return cleanName;
   }
 
-  // Collapse accidental duplicate leading brand name (e.g. "Woodoo Woodoo ...")
   const escapedBrand = cleanBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const dupBrandRegex = new RegExp(`^(${escapedBrand}\\s+)+(${escapedBrand}\\b)`, 'i');
   const deduped = cleanName.replace(dupBrandRegex, '$2').trim();
 
-  // Do not repeat brand if name already starts with or includes brand (space/punctuation insensitive)
   const lowerName = deduped.toLowerCase();
   const lowerBrand = cleanBrand.toLowerCase();
   const compactName = lowerName.replace(/[^a-z0-9]/g, '');
@@ -44,7 +53,7 @@ const normalizeBrandPrefix = (name = '', brand = '') => {
   return `${cleanBrand} ${deduped}`.trim();
 };
 
-const trimToWordBoundary = (str = '', maxLen = 60) => {
+const trimToWordBoundary = (str = '', maxLen = 65) => {
   const clean = cleanWhitespace(str);
   if (clean.length <= maxLen) return clean;
   const sliced = clean.slice(0, maxLen);
@@ -54,8 +63,134 @@ const trimToWordBoundary = (str = '', maxLen = 60) => {
 };
 
 /**
- * Produces an alternate product name swapping Sri Lankan compound/UK/US spelling variants
- * (e.g. Facewash <-> Face Wash, Sunscreen <-> Sun Screen, Moisturizer <-> Moisturiser).
+ * 1. SEO Meta Title (`<title>` and `og:title`)
+ * - Format: `${cleanProductName} | haveitall.lk` (strictly <= 65 chars)
+ * - No individual size variants when multiple sizes exist
+ * - Normalizes brand spellings (`Re'equil`, `Chicnutrix`, `OZiva`)
+ */
+export const buildProductSeoTitle = (product = {}) => {
+  if (!product) return 'Authentic Beauty & Skincare | haveitall.lk';
+  const suffix = ' | haveitall.lk';
+  const maxNameLen = 65 - suffix.length; // 50 chars max for cleanProductName
+
+  let baseName = normalizeBrandPrefix(product.name || product.title || '', product.brand);
+  if (!baseName) return `Authentic Product${suffix}`;
+
+  // If product has multiple sizes, strip trailing parenthesized size variant if present
+  const sizes = getMeaningfulProductSizes(product);
+  if (sizes.length > 1) {
+    baseName = cleanWhitespace(baseName.replace(/\s*\([^)]*(?:ml|g|mg|kg|l|oz|pcs)\)\s*$/i, ''));
+  }
+
+  const trimmed = trimToWordBoundary(baseName, maxNameLen);
+  return `${trimmed}${suffix}`;
+};
+
+/**
+ * Extracts meaningful product sizes (excluding "Free Size", "Standard", etc.).
+ */
+export const getMeaningfulProductSizes = (product = {}) => {
+  const raw = [
+    ...(Array.isArray(product?.sizes) ? product.sizes : []),
+    ...(Array.isArray(product?.sizeVariants) ? product.sizeVariants.map(v => v?.label) : [])
+  ]
+    .map(s => cleanWhitespace(s))
+    .filter(s => s && !/^(free size|standard|default|original|one size|n\/a)$/i.test(s));
+
+  return Array.from(new Set(raw));
+};
+
+export const getPrimaryProductSize = (product = {}) => {
+  return getMeaningfulProductSizes(product)[0] || '';
+};
+
+const formatSizesLabel = (sizes = []) => {
+  if (!sizes || sizes.length === 0) return '';
+  if (sizes.length === 1) return `(${sizes[0]})`;
+  if (sizes.length === 2) return `(${sizes[0]} & ${sizes[1]})`;
+  return `(${sizes.slice(0, -1).join(', ')} & ${sizes[sizes.length - 1]})`;
+};
+
+const applyDualBrandSpelling = (name = '') => {
+  let out = normalizeBrandSpelling(name);
+  if (/\bRe'equil\b/i.test(out) && !/\(Reequil\)/i.test(out)) {
+    out = out.replace(/\bRe'equil\b/i, "Re'equil (Reequil)");
+  } else if (/\bChicnutrix\b/i.test(out) && !/\(Chic Nutrix\)/i.test(out)) {
+    out = out.replace(/\bChicnutrix\b/i, 'Chicnutrix (Chic Nutrix)');
+  } else if (/\bOZiva\b/i.test(out) && !/\(Oziva\)/i.test(out)) {
+    out = out.replace(/\bOZiva\b/i, 'OZiva (Oziva)');
+  }
+  return out;
+};
+
+const stripSupplementWords = (str = '') => {
+  return cleanWhitespace(
+    String(str || '')
+      .replace(/\bsupplements?\b/gi, '')
+      .replace(/\s{2,}/g, ' ')
+  );
+};
+
+/**
+ * 2. SEO Meta Description (`<meta name="description">` and `og:description`)
+ * - Uses `product.metaDescription` directly if explicitly set in MongoDB
+ * - Never slices raw `product.description`
+ * - Strictly 135-160 chars with sizes, LKR price, dual brand spelling, and `Islandwide COD at haveitall.lk.`
+ * - Never uses the word "supplement" or "supplements"
+ */
+export const buildProductMetaDescription = (product = {}) => {
+  if (!product) {
+    return 'Buy 100% authentic skincare & cosmetics in Sri Lanka. Fast delivery & Islandwide COD at haveitall.lk.';
+  }
+
+  const explicitMeta = cleanWhitespace(product.metaDescription);
+  if (explicitMeta) {
+    return explicitMeta;
+  }
+
+  const baseName = normalizeBrandPrefix(product.name || product.title || 'Skincare Product', product.brand);
+  const cleanName = stripSupplementWords(applyDualBrandSpelling(baseName));
+  const formattedPrice = Number(product.price || 0).toLocaleString('en-LK');
+  const sizes = getMeaningfulProductSizes(product);
+  const sizesLabel = formatSizesLabel(sizes);
+  const nameIncludesSize = sizes.length === 1 && cleanName.toLowerCase().replace(/\s+/g, '').includes(sizes[0].toLowerCase().replace(/\s+/g, ''));
+  const sizePart = sizesLabel && !nameIncludesSize ? ` ${sizesLabel}` : '';
+
+  const fullClosing = 'Islandwide COD at haveitall.lk.';
+  const richClosing = 'Fast delivery & Islandwide COD at haveitall.lk.';
+  const extraRichClosing = '100% genuine quality with Islandwide COD at haveitall.lk.';
+
+  const buildCandidate = (nameStr, sizeStr, closingStr) =>
+    cleanWhitespace(`Buy authentic ${nameStr}${sizeStr} in Sri Lanka at Rs. ${formattedPrice}. ${closingStr}`);
+
+  // 1. Try full name + sizes + closing within 135..160
+  for (const closing of [fullClosing, richClosing, extraRichClosing]) {
+    const cand = buildCandidate(cleanName, sizePart, closing);
+    if (cand.length >= 135 && cand.length <= 160) return cand;
+  }
+
+  // 2. If > 160 with sizes, drop size parentheses first
+  const withoutSizes = buildCandidate(cleanName, '', fullClosing);
+  if (withoutSizes.length >= 135 && withoutSizes.length <= 160) return withoutSizes;
+
+  // 3. If still > 160, trim name cleanly at word boundary
+  if (withoutSizes.length > 160) {
+    const budget = 160 - (`Buy authentic  in Sri Lanka at Rs. ${formattedPrice}. ${fullClosing}`.length);
+    const trimmedName = trimToWordBoundary(cleanName, Math.max(20, budget));
+    return buildCandidate(trimmedName, '', fullClosing);
+  }
+
+  // 4. If < 135, pad cleanly with authentic Sri Lanka trust phrase
+  const padded = buildCandidate(cleanName, sizePart, '100% genuine quality & fast delivery. Islandwide COD at haveitall.lk.');
+  if (padded.length <= 160) return padded;
+
+  return buildCandidate(cleanName, sizePart, richClosing).slice(0, 160);
+};
+
+export const buildProductSeoDescription = buildProductMetaDescription;
+
+/**
+ * Produces an alternate product name swapping Sri Lankan compound/UK/US spelling variants.
  */
 export const getAlternateProductName = (name = '') => {
   let result = cleanWhitespace(name);
@@ -94,349 +229,7 @@ export const getAlternateProductName = (name = '') => {
 };
 
 /**
- * Produces a spaced meta-description variant that guarantees high-volume spaced spellings
- * (Face Wash, Sun Screen, Body Wash, Lip Balm) appear cleanly in the meta description,
- * plus alternate Moisturizer <-> Moisturiser spellings.
- */
-export const getDescriptionKeywordName = (name = '') => {
-  let result = cleanWhitespace(name);
-  if (!result) return '';
-
-  result = result.replace(/\bface\s*wash(es)?\b/gi, (_, plural) => `Face Wash${plural || ''}`);
-  result = result.replace(/\bsun\s*screen(s)?\b/gi, (_, plural) => `Sun Screen${plural || ''}`);
-  result = result.replace(/\bbody\s*wash(es)?\b/gi, (_, plural) => `Body Wash${plural || ''}`);
-  result = result.replace(/\blip\s*balm(s)?\b/gi, (_, plural) => `Lip Balm${plural || ''}`);
-
-  if (/\bmoisturiz/i.test(result)) {
-    result = result.replace(/\b(M|m)oisturiz(er|ers|ing)\b/g, (_, m, suf) => `${m}oisturis${suf}`);
-  } else if (/\bmoisturis/i.test(result)) {
-    result = result.replace(/\b(M|m)oisturis(er|ers|ing)\b/g, (_, m, suf) => `${m}oisturiz${suf}`);
-  }
-
-  return cleanWhitespace(result);
-};
-
-/**
- * Strips legacy boilerplate suffixes from product.seoTitle (even when saved in MongoDB)
- * so every product title stays concise (~50-60 chars) without truncation.
- */
-const stripSeoTitleBoilerplate = (rawTitle = '') => {
-  let cleaned = cleanWhitespace(rawTitle);
-  cleaned = cleaned.replace(/\s*[|\-–]\s*Buy Online(?:\s+in Sri Lanka)?(?:\s*\|\s*HaveItAll\.lk)?\s*$/i, '');
-  cleaned = cleaned.replace(/\s*\|\s*Sri Lanka\s*\|\s*HaveItAll\.lk\s*$/i, '');
-  cleaned = cleaned.replace(/\s*\|\s*(?:Sri Lanka|HaveItAll\.lk)\s*$/i, '');
-  return cleanWhitespace(cleaned);
-};
-
-/**
- * Detects legacy auto-truncated, overly long (>160 chars), or malformed seoDescription strings
- * so they are bypassed in favor of clean, complete dynamic meta descriptions.
- */
-const isInvalidOrLegacySeoDescription = (seoDesc = '') => {
-  const d = cleanWhitespace(seoDesc);
-  if (!d) return true;
-  if (d.length > 160 || d.length < 135) return true;
-  if (/\.{3}$/.test(d) || !/[.!?]$/.test(d)) return true;
-  if (
-    /with Islandwide Cash on Delivery in Sri Lanka at HaveItAll\.lk\.?$/i.test(d) ||
-    /- Rs\.\s*[\d,.]+/i.test(d)
-  ) {
-    return true;
-  }
-  return false;
-};
-
-/**
- * 1. Smart, Concise SEO <title> Generator (50-60 Characters Target)
- * - Even when product.seoTitle exists in MongoDB, strips `| Buy Online in Sri Lanka | HaveItAll.lk`
- *   boilerplate and enforces a concise 50-60 char target (`${name} | Sri Lanka` / `| HaveItAll.lk`)
- * - Never repeats the brand name twice if product.name already starts with product.brand
- */
-export const buildProductSeoTitle = (product = {}) => {
-  if (!product) return 'Product | HaveItAll.lk';
-  const rawCustomTitle = cleanWhitespace(product.seoTitle);
-  const strippedCustomTitle = rawCustomTitle ? stripSeoTitleBoilerplate(rawCustomTitle) : '';
-  const hadBoilerplate = rawCustomTitle && strippedCustomTitle.toLowerCase() !== rawCustomTitle.toLowerCase();
-
-  // Preserve short intentional custom titles written without legacy boilerplate
-  if (rawCustomTitle && !hadBoilerplate && rawCustomTitle.length <= 60 && rawCustomTitle.length >= 45) {
-    return rawCustomTitle;
-  }
-
-  // Prefer stripped custom title if meaningful (>= 24 chars), otherwise canonical product name
-  const seedTitle = (strippedCustomTitle && strippedCustomTitle.length >= 24)
-    ? strippedCustomTitle
-    : (product.name || product.title || '');
-  const baseName = normalizeBrandPrefix(seedTitle, product.brand);
-  if (!baseName) return 'Authentic Product | HaveItAll.lk';
-
-  // Target 50-60 chars cleanly
-  const withSriLanka = `${baseName} | Sri Lanka`;
-  if (withSriLanka.length >= 48 && withSriLanka.length <= 60) {
-    return withSriLanka;
-  }
-
-  if (withSriLanka.length < 48) {
-    const withFullBrand = `${baseName} | Sri Lanka | HaveItAll.lk`;
-    if (withFullBrand.length <= 60) {
-      return withFullBrand;
-    }
-    const withBuyOnline = `${baseName} | Buy Online | Sri Lanka`;
-    if (withBuyOnline.length <= 60) {
-      return withBuyOnline;
-    }
-    const withBuy = `${baseName} | Buy in Sri Lanka`;
-    if (withBuy.length <= 60) {
-      return withBuy;
-    }
-    const withStore = `${baseName} | HaveItAll.lk`;
-    if (withStore.length >= 45 && withStore.length <= 60) {
-      return withStore;
-    }
-    return withSriLanka;
-  }
-
-  // Exceeds 60 chars with " | Sri Lanka" (> 48 char base name)
-  const maxBaseForSriLanka = 60 - ' | Sri Lanka'.length;
-  const maxBaseForSite = 60 - ' | HaveItAll.lk'.length;
-
-  const trimmedSriLanka = trimToWordBoundary(baseName, maxBaseForSriLanka);
-  if (`${trimmedSriLanka} | Sri Lanka`.length >= 48) {
-    return `${trimmedSriLanka} | Sri Lanka`;
-  }
-
-  const trimmedSite = trimToWordBoundary(baseName, maxBaseForSite);
-  if (`${trimmedSite} | HaveItAll.lk`.length >= 48) {
-    return `${trimmedSite} | HaveItAll.lk`;
-  }
-
-  return `${trimmedSriLanka} | Sri Lanka`;
-};
-
-/**
- * Extracts a concise, high-signal product benefit / ingredient phrase for meta description.
- */
-const DANGLING_END_WORDS = /\b(the|a|an|your|our|its|this|that|these|those|and|or|but|for|of|with|to|in|on|at|by|from|as|is|are|was|were|into|like|such|using|featuring|including|clear|hello)\s*[.!?]?$/i;
-
-const sanitizeSentenceText = (str = '') => {
-  return cleanWhitespace(
-    String(str || '')
-      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ' ')
-      .replace(/^[•\-*\u2022]+\s*/g, '')
-  );
-};
-
-const ensureCompleteSentence = (text = '') => {
-  let s = sanitizeSentenceText(text);
-  if (!s) return '';
-  s = s.replace(/[,;:\-|/]+$/, '').trim();
-  if (!s) return '';
-  if (!/[.!?]$/.test(s)) s = `${s}.`;
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
-
-const isValidCompleteSentence = (sentence = '', cleanName = '') => {
-  const s = cleanWhitespace(sentence);
-  if (s.length < 18 || s.length > 90) return false;
-  const words = s.replace(/[.!?]+$/, '').split(/\s+/).filter(Boolean);
-  if (words.length < 3) return false;
-  if (DANGLING_END_WORDS.test(s)) return false;
-  const openParens = (s.match(/\(/g) || []).length;
-  const closeParens = (s.match(/\)/g) || []).length;
-  if (openParens !== closeParens) return false;
-  if ((s.match(/"/g) || []).length % 2 !== 0) return false;
-  if (cleanName && s.toLowerCase().replace(/[.!?]+$/, '') === cleanName.toLowerCase()) return false;
-  // Reject partial fragments with no verb/action/descriptor context (e.g. just "Woodoo's Hello, Clear.")
-  if (/[’']s\s+[A-Z][\w, ]{0,18}\.?$/i.test(s)) return false;
-  return true;
-};
-
-/**
- * Extracts ranked, grammatically complete benefit/ingredient sentences from product.description
- * (never cutting off mid-word or returning incomplete fragments).
- */
-const extractCandidateSentences = (product = {}) => {
-  const rawLines = String(product.description || '')
-    .split(/\r?\n+/)
-    .map(l => sanitizeSentenceText(l))
-    .filter(Boolean);
-
-  const formulation = sanitizeSentenceText(product.formulation || product.fabric || '');
-  if (formulation && formulation.split(/\s+/).length >= 3) {
-    rawLines.push(formulation);
-  }
-
-  const cleanName = cleanWhitespace(product.name || '');
-  const cleanBrand = cleanWhitespace(product.brand || '');
-  const candidates = [];
-
-  const pushCandidate = (rawText) => {
-    let s = sanitizeSentenceText(rawText);
-    if (!s) return;
-
-    // Strip boilerplate section headers
-    s = s
-      .replace(/^(?:about this item|product specifications?|specifications?|key benefits?|benefits?|overview|description|features?|key ingredients?|ingredients?|skin compatibility|target audience|fragrance profile|how to use|usage)\s*:?\s*/i, '')
-      .replace(/^[A-Z0-9 &+\-%/]{3,42}\s*:\s*/g, '')
-      .trim();
-
-    if (!s) return;
-
-    // Strip redundant leading possessive brand or full product name if followed by full predicate
-    if (cleanName && s.toLowerCase().startsWith(cleanName.toLowerCase())) {
-      const rest = cleanWhitespace(s.slice(cleanName.length).replace(/^[:\-–|,]+\s*/, ''));
-      if (/^(is|provides|offers|delivers|helps|features|combines|contains)\b/i.test(rest)) {
-        s = rest.replace(/^is\s+(a|an)?\s*/i, '');
-      }
-    }
-    if (cleanBrand) {
-      const escBrand = cleanBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const leadBrandRe = new RegExp(`^${escBrand}[’']s\\s+`, 'i');
-      if (leadBrandRe.test(s)) {
-        const afterBrand = s.replace(leadBrandRe, '').trim();
-        // Keep only if rest reads as a complete description rather than truncated name
-        if (/^(is|helps|provides|protects|hydrates|cleanses|contains)/i.test(afterBrand)) {
-          s = afterBrand;
-        } else {
-          return;
-        }
-      }
-    }
-
-    // 1. Direct complete sentence
-    const complete = ensureCompleteSentence(s);
-    if (isValidCompleteSentence(complete, cleanName)) {
-      candidates.push(complete);
-    }
-
-    // 2. Concise standalone lead clause when sentence begins with Formulated with / Enriched with / Infused with / Powered by
-    const leadFormulaMatch = s.match(/^((?:Formulated|Enriched|Infused|Powered)\s+(?:with|by|for)\s+[^,;:.!?]{3,42})(?:,|;|\s+—|\s+-|\s+to\s+|\s+that\s+|\s+which\s+|\s+making\s+)/i);
-    if (leadFormulaMatch) {
-      const formulaSentence = ensureCompleteSentence(leadFormulaMatch[1]);
-      if (isValidCompleteSentence(formulaSentence, cleanName)) {
-        candidates.push(formulaSentence);
-      }
-    }
-
-    // 3. Complete short predicate after main name ("... is a gentle cleanser that...") -> e.g. "Gentle everyday cleanser for clear skin."
-    const isClauseMatch = s.match(/\bis\s+(?:a|an)\s+([^.!?]{14,55}?)(?:,|\s+while\s+|\s+which\s+|[.!?]|$)/i);
-    if (isClauseMatch) {
-      const shortBenefit = ensureCompleteSentence(isClauseMatch[1]);
-      if (isValidCompleteSentence(shortBenefit, cleanName)) {
-        candidates.push(shortBenefit);
-      }
-    }
-  };
-
-  for (const line of rawLines) {
-    const sentences = line.split(/(?<=[.!?])\s+/);
-    for (const sent of sentences) {
-      pushCandidate(sent);
-    }
-  }
-
-  // Deduplicate and score
-  const seen = new Set();
-  const scored = [];
-  for (const sent of candidates) {
-    const key = sent.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-
-    let score = 0;
-    if (/^(Formulated|Enriched|Infused|Powered)\s+(with|by|for)\b/i.test(sent)) score += 60;
-    if (/^(Contains|Provides|Protects|Reduces|Hydrates|Brightens|Clears|Removes|Gently|Deeply|Suitable|Ideal|Supports|Prevents|Dual-sided|Powerful|Foldable|SPF\s*\d+|100%)\b/i.test(sent)) score += 45;
-    if (/\b(Niacinamide|Salicylic|Hyaluronic|Ceramide|Vitamin\s*C|Glutathione|Papaya|Retinol|Centella|Snail|Collagen|UV|UVA|UVB|SPF\s*\d+|Ionic|Waterproof|Hydrat|Brighten|Anti-Acne|Sensitive)\b/i.test(sent)) score += 25;
-    if (sent.length >= 24 && sent.length <= 58) score += 10;
-
-    scored.push({ sentence: sent, score });
-  }
-
-  scored.sort((a, b) => b.score - a.score || b.sentence.length - a.sentence.length);
-  return scored.map(x => x.sentence);
-};
-
-const shortenNameCleanly = (name = '', maxLen = 64) => {
-  const clean = cleanWhitespace(name);
-  if (clean.length <= maxLen) return clean;
-  // Prefer segment before first pipe/dash/comma if within budget
-  const firstPart = cleanWhitespace(clean.split(/\s*[|–]\s*/)[0] || '');
-  if (firstPart && firstPart.length <= maxLen && firstPart.length >= 16) {
-    return firstPart;
-  }
-  return trimToWordBoundary(clean, maxLen);
-};
-
-/**
- * 2. Unified Product Meta Description Builder (`buildProductMetaDescription`, 135-160 Characters)
- * Renders complete, grammatical descriptions across all product categories with zero mid-phrase truncation:
- * `Buy authentic ${alternateName} in Sri Lanka for Rs. ${formattedPrice}. [Complete benefit/ingredient sentence.] Islandwide Cash on Delivery at HaveItAll.lk.`
- */
-export const buildProductMetaDescription = (product = {}) => {
-  if (!product) {
-    return 'Buy 100% authentic skincare, cosmetics & supplements in Sri Lanka. Islandwide Cash on Delivery at HaveItAll.lk.';
-  }
-
-  const customSeoDesc = cleanWhitespace(product.seoDescription);
-  if (customSeoDesc && !isInvalidOrLegacySeoDescription(customSeoDesc)) {
-    return customSeoDesc;
-  }
-
-  const cleanName = cleanWhitespace(product.name || product.title || 'Skincare Product');
-  const fullAltName = getDescriptionKeywordName(cleanName) || cleanName;
-  const formattedPrice = Number(product.price || 0).toLocaleString('en-LK');
-  const closing = 'Islandwide Cash on Delivery at HaveItAll.lk.';
-
-  // Ensure opening + closing never exceed 160 chars even on very long Amazon product names
-  const maxNameLen = Math.max(24, 160 - (`Buy authentic  in Sri Lanka for Rs. ${formattedPrice}. ${closing}`.length));
-  const altName = fullAltName.length <= maxNameLen
-    ? fullAltName
-    : (getDescriptionKeywordName(shortenNameCleanly(cleanName, maxNameLen)) || shortenNameCleanly(fullAltName, maxNameLen));
-
-  const opening = `Buy authentic ${altName} in Sri Lanka for Rs. ${formattedPrice}.`;
-  const sentences = extractCandidateSentences(product);
-
-  // 1. Pick highest-ranked COMPLETE sentence that fits cleanly inside 135..160 chars
-  for (const sent of sentences) {
-    const candidate = `${opening} ${sent} ${closing}`;
-    if (candidate.length >= 135 && candidate.length <= 160) {
-      return candidate;
-    }
-  }
-
-  // 2. If candidate + opening + closing was under 135 chars, keep only if still grammatically complete or fall through cleanly
-  const omitMiddle = `${opening} ${closing}`;
-  if (omitMiddle.length >= 135 && omitMiddle.length <= 160) {
-    return omitMiddle;
-  }
-
-  // 3. Omit long truncated description snippet and pad cleanly to 135..160 chars with complete factual sentence
-  if (omitMiddle.length < 135) {
-    const cleanBridges = [
-      'Genuine product with fast 2–4 day delivery.',
-      'Fast 2–4 day islandwide delivery.',
-      '100% original quality guaranteed.',
-      'Fast 2–4 day delivery.',
-      '100% original quality.',
-      'Fast delivery.'
-    ];
-    for (const bridge of cleanBridges) {
-      const candidate = `${opening} ${bridge} ${closing}`;
-      if (candidate.length >= 135 && candidate.length <= 160) {
-        return candidate;
-      }
-    }
-  }
-
-  return omitMiddle.slice(0, 160);
-};
-
-// Backwards-compatible export alias
-export const buildProductSeoDescription = buildProductMetaDescription;
-
-/**
  * 3. Automatic `alternateName` Array Generator for Product JSON-LD
- * Generates unique Sri Lankan spelling & query variations without duplicating Product.name.
  */
 export const buildProductAlternateNames = (product = {}) => {
   const cleanName = cleanWhitespace(product?.name || product?.title || '');
@@ -448,14 +241,12 @@ export const buildProductAlternateNames = (product = {}) => {
     candidates.push(swapped);
   }
 
-  // Individual single-keyword swaps for names containing multiple terms
   SPELLING_SWAPS.forEach(({ regex, compact, spaced, ukSuffix, usSuffix }) => {
     if (!regex.test(cleanName)) return;
     regex.lastIndex = 0;
     if (compact && spaced) {
-      const vSpaced = cleanWhitespace(cleanName.replace(regex, (_, pl) => `${spaced}${pl || ''}`));
-      const vCompact = cleanWhitespace(cleanName.replace(regex, (_, pl) => `${compact}${pl || ''}`));
-      candidates.push(vSpaced, vCompact);
+      candidates.push(cleanWhitespace(cleanName.replace(regex, (_, pl) => `${spaced}${pl || ''}`)));
+      candidates.push(cleanWhitespace(cleanName.replace(regex, (_, pl) => `${compact}${pl || ''}`)));
     } else if (ukSuffix) {
       candidates.push(cleanWhitespace(cleanName.replace(regex, (_, s) => `${ukSuffix}${s}`)));
     } else if (usSuffix) {
@@ -463,19 +254,14 @@ export const buildProductAlternateNames = (product = {}) => {
     }
   });
 
-  // Unit spacing variant (e.g. "100ml" <-> "100 ml")
   if (/\d\s?(ml|g|mg|l|oz|pcs)\b/i.test(cleanName)) {
     candidates.push(cleanWhitespace(cleanName.replace(/(\d)(ml|g|mg|l|oz|pcs)\b/gi, '$1 $2')));
     candidates.push(cleanWhitespace(cleanName.replace(/(\d)\s+(ml|g|mg|l|oz|pcs)\b/gi, '$1$2')));
   }
 
-  // High-intent Sri Lankan search modifiers
   candidates.push(`${cleanName} Sri Lanka`);
   candidates.push(`${cleanName} in Sri Lanka`);
   candidates.push(`${cleanName} Price in Sri Lanka`);
-  if (swapped && swapped.toLowerCase() !== cleanName.toLowerCase()) {
-    candidates.push(`${swapped} Sri Lanka`);
-  }
 
   const seen = new Set([cleanName.toLowerCase()]);
   const unique = [];
@@ -492,24 +278,82 @@ export const buildProductAlternateNames = (product = {}) => {
 };
 
 /**
- * Extracts primary product size when meaningful (ignoring "Free Size", "Standard", etc.).
+ * 4. Builds Offer or AggregateOffer for Product JSON-LD based on size variants.
  */
-export const getPrimaryProductSize = (product = {}) => {
-  const candidates = [
-    ...(Array.isArray(product?.sizes) ? product.sizes : []),
-    ...(Array.isArray(product?.sizeVariants) ? product.sizeVariants.map(v => v?.label) : [])
-  ]
-    .map(s => cleanWhitespace(s))
-    .filter(s => s && !/^(free size|standard|default|original|one size|n\/a)$/i.test(s));
+export const buildProductOfferSchema = (product = {}, canonicalUrl = '') => {
+  const availability = product.inStock !== false ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock';
+  const sizePrices = Array.isArray(product?.sizeVariants)
+    ? product.sizeVariants.map(v => Number(v?.price)).filter(p => Number.isFinite(p) && p > 0)
+    : [];
+  const uniquePrices = Array.from(new Set(sizePrices));
 
-  return candidates[0] || '';
+  if (uniquePrices.length > 1) {
+    return {
+      '@type': 'AggregateOffer',
+      url: canonicalUrl,
+      priceCurrency: 'LKR',
+      lowPrice: Math.min(...uniquePrices),
+      highPrice: Math.max(...uniquePrices),
+      offerCount: uniquePrices.length,
+      availability
+    };
+  }
+
+  return {
+    '@type': 'Offer',
+    url: canonicalUrl,
+    priceCurrency: 'LKR',
+    price: Number(product.price || 0),
+    priceValidUntil: '2027-12-31',
+    itemCondition: 'https://schema.org/NewCondition',
+    availability,
+    seller: {
+      '@type': 'Organization',
+      name: 'haveitall.lk'
+    },
+    shippingDetails: {
+      '@type': 'OfferShippingDetails',
+      shippingRate: {
+        '@type': 'MonetaryAmount',
+        value: '350',
+        currency: 'LKR'
+      },
+      shippingDestination: {
+        '@type': 'DefinedRegion',
+        addressCountry: 'LK'
+      },
+      deliveryTime: {
+        '@type': 'ShippingDeliveryTime',
+        handlingTime: {
+          '@type': 'QuantitativeValue',
+          minValue: 0,
+          maxValue: 1,
+          unitCode: 'DAY'
+        },
+        transitTime: {
+          '@type': 'QuantitativeValue',
+          minValue: 2,
+          maxValue: 4,
+          unitCode: 'DAY'
+        }
+      }
+    },
+    hasMerchantReturnPolicy: {
+      '@type': 'MerchantReturnPolicy',
+      applicableCountry: 'LK',
+      returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+      merchantReturnDays: 7,
+      returnMethod: 'https://schema.org/ReturnByMail',
+      returnFees: 'https://schema.org/FreeReturn'
+    }
+  };
 };
 
 /**
- * 4a. Visible <h1> Formatter: Full product name + size (never repeating size twice).
+ * Visible <h1> Formatter: Full product name + size (never repeating size twice).
  */
 export const buildProductDisplayHeading = (product = {}) => {
-  const cleanName = cleanWhitespace(product?.name || product?.title || '');
+  const cleanName = normalizeBrandSpelling(product?.name || product?.title || '');
   if (!cleanName) return '';
   const size = getPrimaryProductSize(product);
   if (!size) return cleanName;
@@ -523,15 +367,13 @@ export const buildProductDisplayHeading = (product = {}) => {
 };
 
 /**
- * 4b. Product Image `alt` Generator:
- * - Main image (index 0): `${product.name} - Buy Online in Sri Lanka | HaveItAll.lk`
- * - Secondary images (index > 0): `${product.name} - View ${index + 1} (${brand} Sri Lanka)`
+ * Product Image `alt` Generator
  */
 export const buildProductImageAlt = (product = {}, index = 0) => {
   const cleanName = cleanWhitespace(product?.name || product?.title || 'Authentic Product');
   const brandName = cleanWhitespace(product?.brand || 'HaveItAll');
   if (index === 0) {
-    return `${cleanName} - Buy Online in Sri Lanka | HaveItAll.lk`;
+    return `${cleanName} - Buy Online in Sri Lanka | haveitall.lk`;
   }
   return `${cleanName} - View ${index + 1} (${brandName} Sri Lanka)`;
 };

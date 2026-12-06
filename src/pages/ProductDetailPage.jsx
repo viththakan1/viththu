@@ -9,8 +9,9 @@ import { proxyImageUrl } from '../utils/imageProxy';
 import { createSlug, toSlug, getBrandPath, getCategoryPath } from '../utils/productUrl';
 import {
   buildProductSeoTitle,
-  buildProductSeoDescription,
+  buildProductMetaDescription,
   buildProductAlternateNames,
+  buildProductOfferSchema,
   getPrimaryProductSize,
   buildProductDisplayHeading,
   buildProductImageAlt
@@ -198,8 +199,8 @@ export const ProductDetailPage = () => {
   // Client-side canonical 301-equivalent redirect for numeric IDs or unhyphenated slugs
   useEffect(() => {
     if (product) {
-      const canonicalSlug = product.slug || toSlug(product.name || product.title || product.id);
-      if (canonicalSlug && rawParam !== canonicalSlug && !rawParam.startsWith('prod-') && toSlug(rawParam) !== canonicalSlug) {
+      const canonicalSlug = (product.slug && toSlug(product.slug)) || toSlug(product.name || product.title || product.id);
+      if (canonicalSlug && rawParam !== canonicalSlug) {
         navigate(`/product/${canonicalSlug}`, { replace: true });
       }
     }
@@ -417,8 +418,8 @@ export const ProductDetailPage = () => {
     ? buildProductSeoTitle(product)
     : 'Product Not Found | HaveItAll.lk';
   const seoDescription = product
-    ? buildProductSeoDescription(product)
-    : 'Shop 100% authentic global skincare, cosmetics, and supplements at HaveItAll.lk with islandwide Cash on Delivery in Sri Lanka.';
+    ? buildProductMetaDescription(product)
+    : 'Shop 100% authentic global skincare & cosmetics at haveitall.lk with islandwide Cash on Delivery in Sri Lanka.';
   const alternateNames = product ? buildProductAlternateNames(product) : [];
   const primarySize = product ? getPrimaryProductSize(product) : '';
   const displayHeading = product ? buildProductDisplayHeading(product) : '';
@@ -445,7 +446,8 @@ export const ProductDetailPage = () => {
   const productSchema = product ? {
     '@context': 'https://schema.org/',
     '@type': 'Product',
-    name: product.name,
+    name: displayHeading || product.name,
+    url: canonicalUrl,
     ...(alternateNames.length > 0 ? { alternateName: alternateNames } : {}),
     category: product.category || 'Skincare',
     ...(primarySize ? { size: primarySize } : {}),
@@ -457,54 +459,7 @@ export const ProductDetailPage = () => {
       '@type': 'Brand',
       name: brandName
     },
-    offers: {
-      '@type': 'Offer',
-      url: canonicalUrl,
-      priceCurrency: 'LKR',
-      price: Number(product.price) || 0,
-      priceValidUntil: '2027-12-31',
-      availability: product.inStock !== false ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: 'https://schema.org/NewCondition',
-      seller: {
-        '@type': 'Organization',
-        name: 'HaveItAll.lk'
-      },
-      shippingDetails: {
-        '@type': 'OfferShippingDetails',
-        shippingRate: {
-          '@type': 'MonetaryAmount',
-          value: '350',
-          currency: 'LKR'
-        },
-        shippingDestination: {
-          '@type': 'DefinedRegion',
-          addressCountry: 'LK'
-        },
-        deliveryTime: {
-          '@type': 'ShippingDeliveryTime',
-          handlingTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 0,
-            maxValue: 1,
-            unitCode: 'DAY'
-          },
-          transitTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 2,
-            maxValue: 4,
-            unitCode: 'DAY'
-          }
-        }
-      },
-      hasMerchantReturnPolicy: {
-        '@type': 'MerchantReturnPolicy',
-        applicableCountry: 'LK',
-        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-        merchantReturnDays: 7,
-        returnMethod: 'https://schema.org/ReturnByMail',
-        returnFees: 'https://schema.org/FreeReturn'
-      }
-    },
+    offers: buildProductOfferSchema(product, canonicalUrl),
     ...(productSpecificReviews.length > 0 ? {
       aggregateRating: {
         '@type': 'AggregateRating',

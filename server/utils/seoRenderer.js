@@ -2,8 +2,9 @@ import { toSlug, createSlug, isCleanSlug } from './slug.js';
 import { toCanonicalProxiedImageUrl } from './imageUrl.js';
 import {
   buildProductSeoTitle,
-  buildProductSeoDescription,
+  buildProductMetaDescription,
   buildProductAlternateNames,
+  buildProductOfferSchema,
   getPrimaryProductSize,
   buildProductDisplayHeading,
   buildProductImageAlt
@@ -626,15 +627,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     }
 
     const canonicalSlug = (product.slug && toSlug(product.slug)) || toSlug(product.name || product.title || product.id);
-    // If param is numeric, encoded, or differs from canonical slug -> 301 Redirect
-    if (rawParam !== canonicalSlug && !rawParam.startsWith('prod-') && toSlug(rawParam) !== canonicalSlug) {
+    // If param is numeric, encoded, uppercase, or differs from canonical slug -> 301 Redirect
+    if (rawParam !== canonicalSlug) {
       return { redirect: `/product/${canonicalSlug}`, status: 301 };
     }
 
     const formattedPrice = Number(product.price || 0).toLocaleString('en-LK');
     const brandName = product.brand || 'HaveItAll';
     const title = buildProductSeoTitle(product);
-    const description = buildProductSeoDescription(product);
+    const description = buildProductMetaDescription(product);
     const alternateNames = buildProductAlternateNames(product);
     const primarySize = getPrimaryProductSize(product);
     const displayHeading = buildProductDisplayHeading(product);
@@ -662,7 +663,8 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
     const productSchemaNode = {
       "@type": "Product",
-      "name": product.name,
+      "name": displayHeading || product.name,
+      "url": canonicalUrl,
       ...(alternateNames.length > 0 ? { "alternateName": alternateNames } : {}),
       "category": product.category || 'Skincare',
       ...(primarySize ? { "size": primarySize } : {}),
@@ -674,54 +676,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         "@type": "Brand",
         "name": brandName
       },
-      "offers": {
-        "@type": "Offer",
-        "url": canonicalUrl,
-        "priceCurrency": "LKR",
-        "price": Number(product.price || 0),
-        "priceValidUntil": "2027-12-31",
-        "itemCondition": "https://schema.org/NewCondition",
-        "availability": product.inStock !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-        "seller": {
-          "@type": "Organization",
-          "name": "HaveItAll.lk"
-        },
-        "shippingDetails": {
-          "@type": "OfferShippingDetails",
-          "shippingRate": {
-            "@type": "MonetaryAmount",
-            "value": "350",
-            "currency": "LKR"
-          },
-          "shippingDestination": {
-            "@type": "DefinedRegion",
-            "addressCountry": "LK"
-          },
-          "deliveryTime": {
-            "@type": "ShippingDeliveryTime",
-            "handlingTime": {
-              "@type": "QuantitativeValue",
-              "minValue": 0,
-              "maxValue": 1,
-              "unitCode": "DAY"
-            },
-            "transitTime": {
-              "@type": "QuantitativeValue",
-              "minValue": 2,
-              "maxValue": 4,
-              "unitCode": "DAY"
-            }
-          }
-        },
-        "hasMerchantReturnPolicy": {
-          "@type": "MerchantReturnPolicy",
-          "applicableCountry": "LK",
-          "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
-          "merchantReturnDays": 7,
-          "returnMethod": "https://schema.org/ReturnByMail",
-          "returnFees": "https://schema.org/FreeReturn"
-        }
-      }
+      "offers": buildProductOfferSchema(product, canonicalUrl)
     };
 
     if (matchedReviews.length > 0) {
