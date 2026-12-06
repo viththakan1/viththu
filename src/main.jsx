@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
+import { injectSpeedInsights } from '@vercel/speed-insights';
 import { StoreProvider } from './context/StoreContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { injectSpeedInsights } from '@vercel/speed-insights';
