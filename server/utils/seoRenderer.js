@@ -7,7 +7,11 @@ import {
   buildProductOfferSchema,
   getPrimaryProductSize,
   buildProductDisplayHeading,
-  buildProductImageAlt
+  buildProductImageAlt,
+  buildBrandSeoTitle,
+  buildBrandMetaDescription,
+  buildBrandHeading,
+  buildBrandIntroCopy
 } from '../../src/utils/productSeo.js';
 import { INITIAL_PRODUCTS, INITIAL_BRANDS, INITIAL_CATEGORIES } from '../../src/data/initialData.js';
 
@@ -874,8 +878,10 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     });
 
     const formattedCount = brandProducts.length;
-    const title = `Buy ${brand.name} Products in Sri Lanka | 100% Authentic | HaveItAll.lk`;
-    const description = `Shop 100% authentic ${brand.name} products in Sri Lanka at HaveItAll.lk. Showing ${formattedCount} verified products with islandwide Cash on Delivery (COD) & fast delivery guaranteed.`;
+    const title = buildBrandSeoTitle(brand);
+    const description = buildBrandMetaDescription(brand, brandProducts);
+    const brandHeading = buildBrandHeading(brand);
+    const brandIntro = buildBrandIntroCopy(brand, formattedCount);
     const canonicalUrl = `${SITE_URL}/brand/${canonicalSlug}`;
     const validBrandLogo = isUsableImg(brand.logo) ? brand.logo : '';
     const firstBrandProductImage = brandProducts.map(p => p.image || (Array.isArray(p.images) && p.images[0]) || '').find(isUsableImg) || '';
@@ -1008,11 +1014,11 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
           <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px;">
             ${brandLogoUrl ? `<img src="${escapeHtml(brandLogoUrl)}" alt="${escapeHtml(brand.name)} Logo" style="width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid #e2e8f0;" />` : ''}
             <div>
-              <h1 style="font-size:28px;font-weight:800;color:#0f172a;margin:0 0 6px 0;">Buy ${escapeHtml(brand.name)} Products in Sri Lanka</h1>
+              <h1 style="font-size:28px;font-weight:800;color:#0f172a;margin:0 0 6px 0;">${escapeHtml(brandHeading)}</h1>
               <p style="font-size:13px;color:#00838f;font-weight:700;margin:0;">100% Authentic • Islandwide Cash on Delivery • Verified Stockist</p>
             </div>
           </div>
-          <p style="font-size:15px;color:#475569;line-height:1.6;margin-bottom:16px;">${escapeHtml(brand.description || description)}</p>
+          <p style="font-size:15px;color:#475569;line-height:1.6;margin-bottom:16px;">${escapeHtml(brandIntro)}</p>
           <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:#00838f;font-weight:600;">
             <span>✓ 100% Authentic Guarantee</span>
             <span>✓ Islandwide Cash on Delivery (COD)</span>

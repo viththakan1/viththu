@@ -5,6 +5,12 @@ import { ProductCard } from '../components/common/ProductCard';
 import { ProductGridSkeleton } from '../components/common/ProductSkeleton';
 import { createSlug, toSlug } from '../utils/productUrl';
 import { SEO } from '../components/common/SEO';
+import {
+  buildBrandSeoTitle,
+  buildBrandMetaDescription,
+  buildBrandHeading,
+  buildBrandIntroCopy
+} from '../utils/productSeo';
 import { optimizeBannerImage, getBannerSrcSet } from '../utils/imageOptimizer';
 import { proxyImageUrl } from '../utils/imageProxy';
 import {
@@ -233,8 +239,10 @@ export const BrandPage = () => {
     };
   }, [brandData, canonicalBrandSlug, brandFaqs, allBrandProducts]);
 
-  const seoTitle = `Buy ${brandData.name} Products in Sri Lanka | 100% Authentic | HaveItAll.lk`;
-  const seoDescription = `Shop 100% authentic ${brandData.name} products in Sri Lanka at HaveItAll.lk. Showing ${allBrandProducts.length} verified products with islandwide Cash on Delivery (COD) & fast delivery guaranteed.`;
+  const seoTitle = buildBrandSeoTitle(brandData);
+  const seoDescription = buildBrandMetaDescription(brandData, allBrandProducts);
+  const brandHeading = buildBrandHeading(brandData);
+  const brandIntro = buildBrandIntroCopy(brandData, allBrandProducts.length);
   const canonicalUrl = `https://haveitall.lk/brand/${canonicalBrandSlug}`;
 
   // Filtered brand products by category
@@ -318,6 +326,16 @@ export const BrandPage = () => {
 
       {/* Main Content: Below the Banner Show That Brand Related Products */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        {/* Brand Heading & Topical Authenticity Intro */}
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 sm:p-6 mb-6 space-y-2">
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-slate-900">
+            {brandHeading}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            {brandIntro}
+          </p>
+        </div>
+
         {/* Category Filter Toolbar */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-3.5 sm:p-4 mb-6 space-y-3">
           {/* Product count heading */}

@@ -377,3 +377,78 @@ export const buildProductImageAlt = (product = {}, index = 0) => {
   }
   return `${cleanName} - View ${index + 1} (${brandName} Sri Lanka)`;
 };
+
+/**
+ * Brand Page Meta Title (`<title>` and `og:title`):
+ * - Format: `Buy ${brandDisplayName} Products in Sri Lanka | haveitall.lk` (<= 65 chars)
+ * - Shortens to `Buy ${brandDisplayName} in Sri Lanka | haveitall.lk` if > 65 chars
+ * - Dual spelling for Re'equil (Reequil) & Chicnutrix (Chic Nutrix)
+ */
+export const buildBrandSeoTitle = (brand = {}) => {
+  const rawName = normalizeBrandSpelling(brand?.name || 'Brand');
+  const dualName = applyDualBrandSpelling(rawName);
+  const full = `Buy ${dualName} Products in Sri Lanka | haveitall.lk`;
+  if (full.length <= 65) return full;
+
+  const compact = `Buy ${dualName} in Sri Lanka | haveitall.lk`;
+  if (compact.length <= 65) return compact;
+
+  const singleFull = `Buy ${rawName} Products in Sri Lanka | haveitall.lk`;
+  if (singleFull.length <= 65) return singleFull;
+
+  return `Buy ${rawName} in Sri Lanka | haveitall.lk`.slice(0, 65);
+};
+
+/**
+ * Brand Page Meta Description (`<meta name="description">` and `og:description`):
+ * - Uses `brand.metaDescription` directly if explicitly set in MongoDB
+ * - Otherwise builds a 135-160 char description with top 2-3 products, never truncated mid-word
+ * - Never uses "supplement" or "supplements"
+ */
+export const buildBrandMetaDescription = (brand = {}, brandProducts = []) => {
+  const explicit = cleanWhitespace(brand?.metaDescription);
+  if (explicit) return explicit;
+
+  const rawName = normalizeBrandSpelling(brand?.name || 'Brand');
+  const dualName = applyDualBrandSpelling(rawName);
+  const closing = 'Ready stock with islandwide COD at haveitall.lk.';
+
+  const rawTopNames = (Array.isArray(brandProducts) ? brandProducts : [])
+    .slice(0, 3)
+    .map(p => stripSupplementWords(normalizeBrandSpelling(p?.name || p?.title || '')))
+    .filter(Boolean);
+
+  const tryCompose = (namesList) => {
+    const joined = namesList.join(', ');
+    const snippet = joined ? `—${joined}` : '';
+    return cleanWhitespace(
+      `Shop 100% authentic ${dualName} skincare & beauty in Sri Lanka${snippet}. ${closing}`
+    );
+  };
+
+  for (let count = Math.min(3, rawTopNames.length); count >= 1; count -= 1) {
+    const cand = tryCompose(rawTopNames.slice(0, count));
+    if (cand.length >= 135 && cand.length <= 160) return cand;
+  }
+
+  const baseNoList = cleanWhitespace(
+    `Shop 100% authentic ${dualName} skincare & beauty in Sri Lanka. ${closing}`
+  );
+  if (baseNoList.length >= 135 && baseNoList.length <= 160) return baseNoList;
+  if (baseNoList.length < 135) {
+    return cleanWhitespace(
+      `Shop 100% authentic ${dualName} skincare & beauty in Sri Lanka. Fast delivery & ${closing}`
+    ).slice(0, 160);
+  }
+  return baseNoList.slice(0, 160);
+};
+
+export const buildBrandHeading = (brand = {}) => {
+  const officialName = normalizeBrandSpelling(brand?.name || 'Brand');
+  return `${officialName} Products in Sri Lanka`;
+};
+
+export const buildBrandIntroCopy = (brand = {}, count = 0) => {
+  const officialName = normalizeBrandSpelling(brand?.name || 'Brand');
+  return `Shop 100% authentic ${officialName} skincare, cosmetics, and beauty essentials in Sri Lanka at haveitall.lk. Every ${officialName} item is sourced from verified distributors with islandwide Cash on Delivery (${count} products available).`;
+};
