@@ -40,7 +40,7 @@ const FARDAR_CONFIG = {
     return process.env.FARDAR_CLIENT_ID || '11203';
   },
   get API_KEY() {
-    return process.env.FARDAR_API_KEY || '';
+    return process.env.FARDAR_API_KEY || '40fcd37c2c268e75c0ef';
   },
   ENDPOINT: 'https://www.fdedomestic.com/api/parcel/new_api_v1.php',
   NEW_WAYBILL_ENDPOINT: 'https://www.fdedomestic.com/api/parcel/new_api_v1.php',
