@@ -36,8 +36,12 @@ const allocateStickerRollWaybill = async (existingWaybill = '') => {
 };
 
 const FARDAR_CONFIG = {
-  CLIENT_ID: process.env.FARDAR_CLIENT_ID || '11203',
-  API_KEY: process.env.FARDAR_API_KEY || '',
+  get CLIENT_ID() {
+    return process.env.FARDAR_CLIENT_ID || '11203';
+  },
+  get API_KEY() {
+    return process.env.FARDAR_API_KEY || '';
+  },
   ENDPOINT: 'https://www.fdedomestic.com/api/parcel/new_api_v1.php',
   NEW_WAYBILL_ENDPOINT: 'https://www.fdedomestic.com/api/parcel/new_api_v1.php',
   EXISTING_WAYBILL_ENDPOINT: 'https://www.fdedomestic.com/api/parcel/existing_waybill_api_v1.php',
