@@ -57,6 +57,10 @@ const normalizeExternalImageUrl = (url = '') => {
 export const isExternalUrl = (url) => {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
+  const wq = [
+    options.width ? `&w=${Math.min(Math.round(options.width), 1200)}` : '',
+    options.quality ? `&q=${Math.round(options.quality)}` : ''
+  ].join('');
   if (trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('/')) {
     return false;
   }
@@ -90,6 +94,10 @@ export const proxyImageUrl = (url, options = {}) => {
   }
 
   const trimmed = url.trim();
+  const wq = [
+    options.width ? `&w=${Math.min(Math.round(options.width), 1200)}` : '',
+    options.quality ? `&q=${Math.round(options.quality)}` : ''
+  ].join('');
 
   // Keep inline base64 and client-created blob URLs untouched
   if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
@@ -101,7 +109,7 @@ export const proxyImageUrl = (url, options = {}) => {
     if (trimmed.startsWith('/api/image-proxy') || trimmed.startsWith('/image-proxy')) {
       const unwrapped = normalizeExternalImageUrl(trimmed);
       if (unwrapped.startsWith('http://') || unwrapped.startsWith('https://')) {
-        return `${base}/api/image-proxy?url=${encodeURIComponent(unwrapped)}`;
+        return `${base}/api/image-proxy?url=${encodeURIComponent(unwrapped)}${wq}`;
       }
       return `${base}${trimmed}`;
     }
@@ -113,7 +121,7 @@ export const proxyImageUrl = (url, options = {}) => {
     if (trimmed.includes('/api/image-proxy') || trimmed.includes('/image-proxy')) {
       const unwrapped = normalizeExternalImageUrl(trimmed);
       if (unwrapped.startsWith('http://') || unwrapped.startsWith('https://')) {
-        return `${base}/api/image-proxy?url=${encodeURIComponent(unwrapped)}`;
+        return `${base}/api/image-proxy?url=${encodeURIComponent(unwrapped)}${wq}`;
       }
       return absolute ? (trimmed.startsWith('http://localhost') ? trimmed.replace(/^http:\/\/localhost:\d+/, SITE_ORIGIN) : trimmed) : trimmed.replace(/^(https?:\/\/[^/]+)/, '');
     }
@@ -124,7 +132,7 @@ export const proxyImageUrl = (url, options = {}) => {
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     const normalized = normalizeExternalImageUrl(trimmed);
     const encoded = encodeURIComponent(normalized);
-    return `${base}/api/image-proxy?url=${encoded}`;
+    return `${base}/api/image-proxy?url=${encoded}${wq}`;
   }
 
   return trimmed;

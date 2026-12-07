@@ -1,4 +1,5 @@
 import express from 'express';
+import sharp from 'sharp';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -215,12 +216,31 @@ router.get('/', async (req, res) => {
       result = await fetchCandidateImage(candidate, true);
     }
     if (result && result.buffer.length > 0) {
-      res.setHeader('Content-Type', result.contentType);
-      res.setHeader('Content-Length', String(result.buffer.length));
+      let outBuffer = result.buffer;
+      let outType = result.contentType;
+
+      const rawW = parseInt(req.query.w, 10);
+      const targetWidth = Number.isFinite(rawW) && rawW > 0 ? Math.min(rawW, 1200) : null;
+      const rawQ = parseInt(req.query.q, 10);
+      const quality = Number.isFinite(rawQ) && rawQ >= 10 && rawQ <= 95 ? rawQ : 75;
+
+      try {
+        let pipeline = sharp(result.buffer, { failOn: 'none' }).rotate();
+        if (targetWidth) {
+          pipeline = pipeline.resize(targetWidth, null, { fit: 'inside', withoutEnlargement: true });
+        }
+        outBuffer = await pipeline.webp({ quality }).toBuffer();
+        outType = 'image/webp';
+      } catch (sharpErr) {
+        // Fallback to original buffer if sharp cannot decode (e.g., SVG)
+      }
+
+      res.setHeader('Content-Type', outType);
+      res.setHeader('Content-Length', String(outBuffer.length));
       res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Access-Control-Allow-Origin', '*');
-      return res.status(200).send(result.buffer);
+      return res.status(200).send(outBuffer);
     }
   }
 

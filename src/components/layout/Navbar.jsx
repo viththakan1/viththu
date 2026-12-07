@@ -166,8 +166,11 @@ export const Navbar = () => {
             <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
               {/* Large Logo Symbol */}
               <img
-                src="/haveitall-logo.png"
+                src="/haveitall-logo.webp"
                 alt="HAVEITALL Logo"
+                width="124"
+                height="98"
+                fetchPriority="high"
                 className="h-14 sm:h-16 w-auto object-contain transition-transform group-hover:scale-105"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';

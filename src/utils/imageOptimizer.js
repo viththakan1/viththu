@@ -109,12 +109,11 @@ export const getProductSrcSet = (url) => {
     return `${w600} 600w, ${w1200} 1200w, ${w1800} 1800w, ${w2400} 2400w, ${w3840} 3840w`;
   }
 
-  if (isAmazonImageUrl(url)) {
-    const w600 = proxyImageUrl(optimizeAmazonImage(url, 600));
-    const w1000 = proxyImageUrl(optimizeAmazonImage(url, 1000));
-    const w1200 = proxyImageUrl(optimizeAmazonImage(url, 1200));
-    const w1500 = proxyImageUrl(optimizeAmazonImage(url, 1500));
-    return `${w600} 600w, ${w1000} 1000w, ${w1200} 1200w, ${w1500} 1500w`;
+  if (isAmazonImageUrl(url) || url.startsWith('http')) {
+    const w320 = proxyImageUrl(url, { width: 320 });
+    const w480 = proxyImageUrl(url, { width: 480 });
+    const w640 = proxyImageUrl(url, { width: 640 });
+    return `${w320} 320w, ${w480} 480w, ${w640} 640w`;
   }
 
   return undefined;

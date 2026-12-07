@@ -11,6 +11,8 @@ export const ProductCard = ({ product, eager = false }) => {
     addToCart
   } = useStore();
 
+  const [isHovered, setIsHovered] = React.useState(false);
+
   const discountPercent = product.oldPrice
     ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
     : null;
@@ -28,7 +30,14 @@ export const ProductCard = ({ product, eager = false }) => {
   };
 
   return (
-    <div className="group relative bg-white rounded-lg sm:rounded-xl border border-slate-100 hover:border-cyan-200/80 shadow-xs hover:shadow-card transition-all duration-300 flex flex-col overflow-hidden">
+    <div
+      onMouseEnter={() => {
+        if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+          setIsHovered(true);
+        }
+      }}
+      className="group relative bg-white rounded-lg sm:rounded-xl border border-slate-100 hover:border-cyan-200/80 shadow-xs hover:shadow-card transition-all duration-300 flex flex-col overflow-hidden"
+    >
       {/* Image Container with HD Enhancement */}
       <div className="relative aspect-[3/4] sm:aspect-[4/5] bg-slate-100 overflow-hidden">
         <Link to={getProductPath(product)} className="block w-full h-full relative">
@@ -51,8 +60,8 @@ export const ProductCard = ({ product, eager = false }) => {
             }}
           />
 
-          {/* Luxury Second Photo Crossfade on Hover */}
-          {hoverImage && (
+          {/* Luxury Second Photo Crossfade on Hover (deferred until hovered on non-touch) */}
+          {hoverImage && isHovered && (
             <img
               src={hoverImage}
               srcSet={getProductSrcSet(product.images[1])}
