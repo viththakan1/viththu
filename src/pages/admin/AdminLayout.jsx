@@ -134,7 +134,7 @@ export const AdminLayout = () => {
           <Link to="/admin" className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-md">
               <img
-                src="/haveitall-logo.png"
+                src="/haveitall-logo.webp"
                 alt="HAVEITALL"
                 className="w-full h-full object-contain"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}

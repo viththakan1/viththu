@@ -58,7 +58,7 @@ export const upgradeAmazonImageUrl = (url = '', size = 1500) => {
  * Produces the canonical first-party HTTPS image URL shared identically across SSR HTML,
  * Open Graph meta tags, Twitter cards, Schema.org JSON-LD, XML Sitemaps, and React components.
  */
-export const toCanonicalProxiedImageUrl = (url, { siteUrl = SITE_URL, fallback = `${SITE_URL}/haveitall-logo.png` } = {}) => {
+export const toCanonicalProxiedImageUrl = (url, { siteUrl = SITE_URL, fallback = `${SITE_URL}/haveitall-logo.webp` } = {}) => {
   if (!url || typeof url !== 'string') return fallback;
   const trimmed = unwrapProxiedImageUrl(url);
   if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {

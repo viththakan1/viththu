@@ -67,8 +67,8 @@ const getFallbackImage = () => {
   if (cachedFallbackImage) return cachedFallbackImage;
   const candidates = [
     { path: path.resolve(__dirname, '../../public/images/placeholder-product.webp'), type: 'image/webp' },
-    { path: path.resolve(__dirname, '../../public/haveitall-logo.png'), type: 'image/png' },
-    { path: path.resolve(__dirname, '../../dist/haveitall-logo.png'), type: 'image/png' }
+    { path: path.resolve(__dirname, '../../public/haveitall-logo.webp'), type: 'image/png' },
+    { path: path.resolve(__dirname, '../../dist/haveitall-logo.webp'), type: 'image/png' }
   ];
   for (const candidate of candidates) {
     try {
@@ -220,9 +220,9 @@ router.get('/', async (req, res) => {
       let outType = result.contentType;
 
       const rawW = parseInt(req.query.w, 10);
-      const targetWidth = Number.isFinite(rawW) && rawW > 0 ? Math.min(rawW, 1200) : null;
+      const targetWidth = Math.min(Number.isFinite(rawW) && rawW > 0 ? rawW : 500, 1200);
       const rawQ = parseInt(req.query.q, 10);
-      const quality = Number.isFinite(rawQ) && rawQ >= 10 && rawQ <= 95 ? rawQ : 75;
+      const quality = Number.isFinite(rawQ) && rawQ >= 10 && rawQ <= 95 ? rawQ : 72;
 
       try {
         let pipeline = sharp(result.buffer, { failOn: 'none' }).rotate();

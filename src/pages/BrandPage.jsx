@@ -183,8 +183,8 @@ export const BrandPage = () => {
           '@id': `https://haveitall.lk/brand/${canonicalBrandSlug}#brand`,
           'name': brandData.name,
           'description': brandData.description || `100% authentic skincare, cosmetics and lifestyle essentials by ${brandData.name}.`,
-          'logo': proxyImageUrl(brandData.logo || allBrandProducts[0]?.image, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' }),
-          'image': proxyImageUrl(brandData.banner || brandData.logo || allBrandProducts[0]?.image, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' }),
+          'logo': proxyImageUrl(brandData.logo || allBrandProducts[0]?.image, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.webp' }),
+          'image': proxyImageUrl(brandData.banner || brandData.logo || allBrandProducts[0]?.image, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.webp' }),
           'areaServed': {
             '@type': 'Country',
             'name': 'Sri Lanka'
@@ -223,7 +223,7 @@ export const BrandPage = () => {
                 '@type': 'Product',
                 'name': p.name,
                 'url': `https://haveitall.lk/product/${p.slug || toSlug(p.name || p.id)}`,
-                'image': proxyImageUrl(p.image || (Array.isArray(p.images) && p.images[0]) || '', { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' }),
+                'image': proxyImageUrl(p.image || (Array.isArray(p.images) && p.images[0]) || '', { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.webp' }),
                 'sku': String(p.barcode || p.id),
                 'offers': {
                   '@type': 'Offer',
@@ -271,7 +271,7 @@ export const BrandPage = () => {
         title={seoTitle}
         description={seoDescription}
         canonical={canonicalUrl}
-        image={proxyImageUrl(brandData.logo || bannerImage, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' })}
+        image={proxyImageUrl(brandData.logo || bannerImage, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.webp' })}
         imageWidth="1000"
         imageHeight="1000"
         type="website"

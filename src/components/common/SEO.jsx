@@ -13,7 +13,7 @@ export const SEO = ({
   title,
   description,
   canonical,
-  image = 'https://haveitall.lk/haveitall-logo.png',
+  image = 'https://haveitall.lk/haveitall-logo.webp',
   imageWidth,
   imageHeight,
   type = 'website',

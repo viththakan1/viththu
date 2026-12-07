@@ -72,7 +72,7 @@ export const Footer = () => {
               {/* Large Logo Symbol */}
               <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-md">
                 <img
-                  src="/haveitall-logo.png"
+                  src="/haveitall-logo.webp"
                   alt="HAVEITALL"
                   className="w-full h-full object-contain"
                   onError={(e) => {

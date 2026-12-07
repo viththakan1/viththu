@@ -139,7 +139,7 @@ export const DropshipperLogin = () => {
       <div className="bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-100 p-8 sm:p-10 w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 p-2 flex items-center justify-center mx-auto shadow-md">
-            <img src="/haveitall-logo.png" alt="HAVEITALL" className="w-full h-full object-contain" />
+            <img src="/haveitall-logo.webp" alt="HAVEITALL" className="w-full h-full object-contain" />
           </div>
           <div className="flex items-center justify-center gap-2">
             <h1 className="font-heading text-2xl font-bold text-slate-900">

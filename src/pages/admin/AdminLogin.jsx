@@ -53,7 +53,7 @@ export const AdminLogin = () => {
       <div className="bg-white rounded-3xl shadow-2xl border border-cyan-100 p-8 sm:p-10 w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white border border-slate-200 flex items-center justify-center p-3 mx-auto shadow-md">
-            <img src="/haveitall-logo.png" alt="HAVEITALL" className="w-full h-full object-contain" />
+            <img src="/haveitall-logo.webp" alt="HAVEITALL" className="w-full h-full object-contain" />
           </div>
           <h1 className="font-heading text-xl sm:text-2xl font-bold text-slate-900 uppercase">
             HAVEITALL Admin Studio

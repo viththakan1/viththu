@@ -195,7 +195,7 @@ export const ShopPage = () => {
   const topProductImage = filteredProducts[0]?.image || products[0]?.image || '';
   const seoImage = proxyImageUrl(matchedCategory?.image || topProductImage, {
     absolute: true,
-    fallback: 'https://haveitall.lk/haveitall-logo.png'
+    fallback: 'https://haveitall.lk/haveitall-logo.webp'
   });
 
   const shopSchema = useMemo(() => {
@@ -211,7 +211,7 @@ export const ShopPage = () => {
           url: pUrl,
           image: proxyImageUrl(p.image || (Array.isArray(p.images) && p.images[0]) || '', {
             absolute: true,
-            fallback: 'https://haveitall.lk/haveitall-logo.png'
+            fallback: 'https://haveitall.lk/haveitall-logo.webp'
           }),
           sku: String(p.barcode || p.id || pSlug),
           brand: {

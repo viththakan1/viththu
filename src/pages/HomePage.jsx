@@ -61,7 +61,7 @@ export const HomePage = () => {
         'name': 'HaveItAll.lk',
         'alternateName': 'HAVEITALL',
         'url': 'https://haveitall.lk',
-        'logo': 'https://haveitall.lk/haveitall-logo.png',
+        'logo': 'https://haveitall.lk/haveitall-logo.webp',
         'image': 'https://haveitall.lk/favicon-512x512.png',
         'description': "Sri Lanka's trusted online store for 100% authentic global skincare, cosmetics, supplements, and lifestyle essentials with islandwide Cash on Delivery.",
         'telephone': settings?.phone || '+94 770650063',
@@ -102,7 +102,7 @@ export const HomePage = () => {
         title="HaveItAll.lk | 100% Authentic Skincare, Supplements & Cosmetics Sri Lanka"
         description="Shop 100% authentic global skincare, cosmetics, health supplements, and lifestyle essentials in Sri Lanka at HaveItAll.lk. Islandwide Cash on Delivery (COD) and fast delivery."
         canonical="https://haveitall.lk/"
-        image="https://haveitall.lk/haveitall-logo.png"
+        image="https://haveitall.lk/haveitall-logo.webp"
         type="website"
         schema={homeSchema}
       />

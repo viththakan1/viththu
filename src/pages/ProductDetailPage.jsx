@@ -440,9 +440,9 @@ export const ProductDetailPage = () => {
       )
     : [];
   const proxiedProductImages = Array.from(
-    new Set(rawProductGallery.map(img => proxyImageUrl(img, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.png' })))
+    new Set(rawProductGallery.map(img => proxyImageUrl(img, { absolute: true, fallback: 'https://haveitall.lk/haveitall-logo.webp' })))
   );
-  const primarySeoImage = proxiedProductImages[0] || 'https://haveitall.lk/haveitall-logo.png';
+  const primarySeoImage = proxiedProductImages[0] || 'https://haveitall.lk/haveitall-logo.webp';
 
   const productSpecificReviews = product
     ? reviews.filter(r =>

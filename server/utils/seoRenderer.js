@@ -55,7 +55,7 @@ export const replaceRootContent = (html, content) => {
 export const toProxiedImageUrl = (url) => {
   return toCanonicalProxiedImageUrl(url, {
     siteUrl: SITE_URL,
-    fallback: `${SITE_URL}/haveitall-logo.png`
+    fallback: `${SITE_URL}/haveitall-logo.webp`
   });
 };
 
@@ -649,7 +649,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       ...(Array.isArray(product.images) ? product.images : [])
     ].filter(isUsableImg);
     const dedupedProxied = Array.from(new Set(rawGallery.map(img => toProxiedImageUrl(img))));
-    const safeImages = dedupedProxied.length > 0 ? dedupedProxied : [`${SITE_URL}/haveitall-logo.png`];
+    const safeImages = dedupedProxied.length > 0 ? dedupedProxied : [`${SITE_URL}/haveitall-logo.webp`];
     const imageUrl = safeImages[0];
     const formulation = product.formulation || product.fabric || 'Standard Formulation';
 
@@ -1459,7 +1459,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
     const brandCards = activeBrands.map(b => {
       const bSlug = b.slug || toSlug(b.name);
-      const bLogo = b.logo ? toProxiedImageUrl(b.logo) : `${SITE_URL}/haveitall-logo.png`;
+      const bLogo = b.logo ? toProxiedImageUrl(b.logo) : `${SITE_URL}/haveitall-logo.webp`;
       return `
         <article style="background:white;border:1px solid #e2e8f0;border-radius:16px;padding:20px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
           <a href="/brand/${bSlug}" style="text-decoration:none;color:inherit;display:block;">
