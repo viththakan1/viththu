@@ -96,7 +96,7 @@ export const optimizeProductImage = (url, width = 1400, quality = 92) => {
  * Generate responsive srcSet for crisp rendering across 1x, 2x, 3x Retina and 4K displays
  */
 export const getProductSrcSet = (url) => {
-  if (!url || typeof url !== 'string') {
+  if (!url || typeof url !== 'string' || url.startsWith('data:') || url.startsWith('blob:')) {
     return undefined;
   }
 

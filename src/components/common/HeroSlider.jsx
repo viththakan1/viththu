@@ -146,15 +146,17 @@ export const HeroSlider = ({ page = 'Home' }) => {
             <img
               src={proxyImageUrl(slide.image)}
               srcSet={
-                slide.image === '/images/hero-banner-1.webp'
-                  ? '/images/hero-banner-1-mobile.webp 800w, /images/hero-banner-1.webp 1600w'
-                  : `${proxyImageUrl(slide.image, { width: 800 })} 800w, ${proxyImageUrl(slide.image, { width: 1200 })} 1200w`
+                slide.image?.startsWith('data:') || slide.image?.startsWith('blob:')
+                  ? undefined
+                  : slide.image === '/images/hero-banner-1.webp'
+                    ? '/images/hero-banner-1-mobile.webp 800w, /images/hero-banner-1.webp 1600w'
+                    : `${proxyImageUrl(slide.image, { width: 800 })} 800w, ${proxyImageUrl(slide.image, { width: 1200 })} 1200w`
               }
               sizes="(max-width: 768px) 100vw, 1440px"
               alt={slide.title || `Slide ${index + 1}`}
               loading={index === 0 ? "eager" : "lazy"}
               fetchPriority={index === 0 ? "high" : "auto"}
-              decoding="async"
+              decoding={index === 0 ? "sync" : "async"}
               className="w-full h-full object-cover object-center"
             />
           </SlideWrapper>
