@@ -1,6 +1,6 @@
 import express from 'express';
 import { PreOrder } from '../models/PreOrder.js';
-import { authenticate, requireRole } from '../middleware/auth.js';
+import { authenticate, requireRole } from '../utils/auth.js';
 
 const router = express.Router();
 
