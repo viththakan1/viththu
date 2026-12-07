@@ -57,10 +57,6 @@ const normalizeExternalImageUrl = (url = '') => {
 export const isExternalUrl = (url) => {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
-  const wq = [
-    options.width ? `&w=${Math.min(Math.round(options.width), 1200)}` : '',
-    options.quality ? `&q=${Math.round(options.quality)}` : ''
-  ].join('');
   if (trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('/')) {
     return false;
   }
