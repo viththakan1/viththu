@@ -28,8 +28,13 @@ export const ShippingWaybill = ({
     ? order.products.map(p => `${p.name}${p.qty > 1 ? ` x${p.qty}` : ''}`).join(', ')
     : (order?.notes || 'Skincare & Cosmetics Essentials');
 
-  // Customer phone cleanup
-  const recipientContact = (order?.phone || '766957989').replace(/^\+94/, '0').replace(/\s+/g, '');
+  // Customer phone cleanup (include secondary phone if provided)
+  const cleanWaybillPhone = (p) => String(p || '').replace(/^\+94/, '0').replace(/\s+/g, '').trim();
+  const primaryRecipientPhone = cleanWaybillPhone(order?.phone || order?.telephone1 || '766957989');
+  const secondaryRecipientPhone = cleanWaybillPhone(order?.phone2 || order?.telephone2 || '');
+  const recipientContact = secondaryRecipientPhone && secondaryRecipientPhone !== primaryRecipientPhone
+    ? `${primaryRecipientPhone}, ${secondaryRecipientPhone}`
+    : primaryRecipientPhone;
   const senderContact = (order?.vendorPickupPhone || order?.dropshipSenderPhone || settings?.phone || '770650063').replace(/^\+94/, '0').replace(/\s+/g, '');
   const senderName = order?.dropshipperName || order?.vendorPickupName || (settings?.storeName ? `${settings.storeName.toLowerCase().replace(/\s+/g, '')}.lk` : 'haveitall.lk');
   const senderAddress = order?.vendorPickupAddress || settings?.address || 'Sellathurai Veethy, Mallakam, Jaffna, Sri Lanka';
