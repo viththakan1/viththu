@@ -10,10 +10,16 @@
     "server": "node --watch server/server.js",
     "seed": "node server/seed.js",
     "build": "vite build",
+    "mobile:sync": "npm run build && npx cap sync",
+    "mobile:android": "npx cap open android",
+    "mobile:ios": "npx cap open ios",
     "start": "node server/server.js",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
     "@react-oauth/google": "^0.13.5",
     "@vercel/speed-insights": "^2.1.1",
     "bcryptjs": "^3.0.3",
@@ -33,6 +39,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.20",
     "concurrently": "^10.0.6",

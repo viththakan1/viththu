@@ -1,0 +1,9 @@
+{
+  "appId": "lk.haveitall.app",
+  "appName": "HaveItAll",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  }
+}
