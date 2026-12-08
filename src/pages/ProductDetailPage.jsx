@@ -189,7 +189,26 @@ export const ProductDetailPage = () => {
 
     fetchProductFromApi();
 
-    return () => {
+    const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return () => {
       isMounted = false;
     };
   }, [rawParam, products]);
@@ -361,7 +380,26 @@ export const ProductDetailPage = () => {
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentImageIndex, galleryImages, isLightboxOpen]);
 
   // Loading state: Show skeleton while fetching product from API or while store is initializing
@@ -371,7 +409,26 @@ export const ProductDetailPage = () => {
 
   // Not Found state: ONLY render after API request completes and returns null / 404
   if (!product || hasFetchFailed) {
-    return (
+    const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center">
         <h2 className="font-heading text-2xl font-bold text-slate-800">Product Not Found</h2>
         <p className="text-sm text-slate-500 mt-2">The item you are looking for may have been moved or is unavailable.</p>
@@ -506,6 +563,25 @@ export const ProductDetailPage = () => {
     } : {}))
   } : null;
 
+  const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2.5 sm:pt-3.5 pb-10 sm:pb-12">
       <SEO
@@ -517,7 +593,7 @@ export const ProductDetailPage = () => {
         imageHeight="1000"
         type="product"
         productPrice={product?.price}
-        schema={productSchema}
+        schema={combinedSchema.length === 1 ? combinedSchema[0] : combinedSchema}
       />
       {/* Breadcrumbs */}
       <nav className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-500 mb-2.5 sm:mb-4 overflow-x-auto no-scrollbar py-0.5 whitespace-nowrap">
@@ -542,7 +618,26 @@ export const ProductDetailPage = () => {
               <div className="hidden sm:flex sm:flex-col gap-2.5 w-16 shrink-0 py-0.5">
                 {visibleThumbnails.map((img, idx) => {
                   const isActive = !activeVideoUrl && selectedImage === img;
-                  return (
+                  const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (
                     <React.Fragment key={`${img}-${idx}`}>
                       <button
                         type="button"
@@ -809,24 +904,100 @@ export const ProductDetailPage = () => {
               if (!c || c.isActive === false) return false;
               if (c.scope === 'all') return true;
               if (c.scope === 'product') {
-                return (c.targetProductIds || []).some(
+                const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (c.targetProductIds || []).some(
                   (id) => String(id) === String(product.id) || String(id) === String(product._id)
                 );
               }
               if (c.scope === 'brand') {
-                return (c.targetBrands || []).some(
+                const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (c.targetBrands || []).some(
                   (b) => String(b).toLowerCase() === String(product.brand || '').toLowerCase()
                 );
               }
               if (c.scope === 'category') {
-                return (c.targetCategories || []).some(
+                const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (c.targetCategories || []).some(
                   (cat) => String(cat).toLowerCase() === String(product.category || '').toLowerCase()
                 );
               }
               return false;
             });
             if (applicable.length === 0) return null;
-            return (
+            const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (
               <div className="space-y-2">
                 {applicable.map((c) => (
                   <div
@@ -879,7 +1050,26 @@ export const ProductDetailPage = () => {
               <div className="flex gap-2.5 overflow-x-auto pb-1.5 no-scrollbar">
                 {colorOptions.map((colorObj) => {
                   const isSelected = selectedColor === colorObj.name;
-                  return (
+                  const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (
                     <button
                       key={colorObj.name}
                       type="button"
@@ -965,7 +1155,26 @@ export const ProductDetailPage = () => {
                     ? Math.round(((sizeObj.oldPrice - sizeObj.price) / sizeObj.oldPrice) * 100)
                     : null;
 
-                  return (
+                  const productFaqs = Array.isArray(product?.faqs)
+    ? product.faqs.filter((f) => f && String(f.q || '').trim() && String(f.a || '').trim())
+    : [];
+
+  const faqSchema = productFaqs.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: String(f.q).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.a).trim()
+      }
+    }))
+  } : null;
+
+  const combinedSchema = [productSchema, faqSchema].filter(Boolean);
+
+  return (
                     <button
                       key={sizeObj.label}
                       type="button"
@@ -1394,6 +1603,27 @@ export const ProductDetailPage = () => {
           )}
         </div>
       </div>
+
+      {/* Product Q&A / FAQs Section */}
+      {productFaqs.length > 0 && (
+        <section className="mt-10 sm:mt-14 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-xs">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-4">
+            Frequently Asked Questions
+          </h2>
+          <div className="divide-y divide-slate-100">
+            {productFaqs.map((faq, idx) => (
+              <div key={idx} className="py-3.5 first:pt-0 last:pb-0">
+                <h3 className="text-sm font-bold text-slate-900 mb-1">
+                  {faq.q}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                  {faq.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Related Products Section */}
       {relatedProducts.length > 0 && (
