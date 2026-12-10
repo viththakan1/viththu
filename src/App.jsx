@@ -91,8 +91,8 @@ export function App() {
           <Route path="/brands" element={<BrandsPage />} />
           <Route path="/brand/:brandSlug" element={<BrandPage />} />
           <Route path="/brand/:brandName" element={<BrandPage />} />
-          <Route path="/product/:productSlug" element={<ProductDetailPage />} />
-          <Route path="/product/:id" element={<ProductDetailPage />} />
+          <Route path="/product/:productSlug" element={<ProductDetailPage key={location.pathname} />} />
+          <Route path="/product/:id" element={<ProductDetailPage key={location.pathname} />} />
           <Route path="/collections" element={<Navigate to="/shop" replace />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
