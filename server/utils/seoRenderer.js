@@ -575,6 +575,47 @@ export const findCategory = (nameOrSlug, dbCategories = [], dbProducts = []) => 
 /**
  * Injects or replaces SEO metadata, OpenGraph, Canonical, Schema.org JSON-LD and pre-rendered semantic HTML
  */
+const normalizeFaqs = (faqs) => {
+  if (!Array.isArray(faqs)) return [];
+  return faqs
+    .map((f) => ({
+      q: String(f?.q || f?.question || '').trim(),
+      a: String(f?.a || f?.answer || '').trim()
+    }))
+    .filter((f) => f.q && f.a);
+};
+
+const renderFaqSectionHtml = (faqs = []) => {
+  if (!faqs.length) return '';
+  return `
+    <section aria-label="Frequently Asked Questions" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;margin-top:24px;">
+      <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">Frequently Asked Questions</h2>
+      ${faqs.map((f) => `
+        <div style="padding:12px 0;border-top:1px solid #f1f5f9;">
+          <h3 style="font-size:15px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">${escapeHtml(f.q)}</h3>
+          <p style="font-size:14px;color:#475569;margin:0;line-height:1.6;">${escapeHtml(f.a)}</p>
+        </div>
+      `).join('')}
+    </section>
+  `;
+};
+
+const buildFaqJsonLd = (faqs = []) => {
+  if (!faqs.length) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: f.a
+      }
+    }))
+  };
+};
+
 export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], categories = [], reviews = [] } = {}) => {
   const effectiveCatalogProducts = (Array.isArray(products) && products.length > 0)
     ? products
@@ -801,8 +842,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             </div>
           </div>
         </article>
+        ${renderFaqSectionHtml(normalizeFaqs(product.faqs))}
       </main>
     `;
+
+    const productFaqs = normalizeFaqs(product.faqs);
+    const productFaqJsonLd = buildFaqJsonLd(productFaqs);
+    const productSchemaOut = productFaqJsonLd
+      ? (Array.isArray(schemaOrg) ? [...schemaOrg, productFaqJsonLd] : [schemaOrg, productFaqJsonLd])
+      : schemaOrg;
 
     const initialProductPayload = {
       ...product,
@@ -819,7 +867,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageHeight: '1000',
       type: 'product',
       price: product.price,
-      schemaOrg,
+      schemaOrg: productSchemaOut,
       initialData: {
         type: 'product',
         product: initialProductPayload
@@ -1034,8 +1082,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             ${productCardsHtml}
           </div>
         </section>
+        ${renderFaqSectionHtml(normalizeFaqs(brand.faqs))}
       </main>
     `;
+
+    const brandFaqs = normalizeFaqs(brand.faqs);
+    const brandFaqJsonLd = buildFaqJsonLd(brandFaqs);
+    const brandSchemaOut = brandFaqJsonLd
+      ? (Array.isArray(schemaOrg) ? [...schemaOrg, brandFaqJsonLd] : [schemaOrg, brandFaqJsonLd])
+      : schemaOrg;
 
     const initialDataPayload = {
       type: 'brand',
@@ -1060,7 +1115,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageWidth: '1000',
       imageHeight: '1000',
       type: 'website',
-      schemaOrg,
+      schemaOrg: brandSchemaOut,
       initialData: initialDataPayload
     });
 
@@ -1238,8 +1293,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             ${productCardsHtml}
           </div>
         </section>
+        ${renderFaqSectionHtml(normalizeFaqs(brand.faqs))}
       </main>
     `;
+
+    const brandFaqs = normalizeFaqs(brand.faqs);
+    const brandFaqJsonLd = buildFaqJsonLd(brandFaqs);
+    const brandSchemaOut = brandFaqJsonLd
+      ? (Array.isArray(schemaOrg) ? [...schemaOrg, brandFaqJsonLd] : [schemaOrg, brandFaqJsonLd])
+      : schemaOrg;
 
     const initialDataPayload = {
       type: 'category',
@@ -1259,7 +1321,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageWidth: '1000',
       imageHeight: '1000',
       type: 'website',
-      schemaOrg,
+      schemaOrg: brandSchemaOut,
       initialData: initialDataPayload
     });
 
@@ -1393,8 +1455,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             ${cards}
           </div>
         </section>
+        ${renderFaqSectionHtml(normalizeFaqs(brand.faqs))}
       </main>
     `;
+
+    const brandFaqs = normalizeFaqs(brand.faqs);
+    const brandFaqJsonLd = buildFaqJsonLd(brandFaqs);
+    const brandSchemaOut = brandFaqJsonLd
+      ? (Array.isArray(schemaOrg) ? [...schemaOrg, brandFaqJsonLd] : [schemaOrg, brandFaqJsonLd])
+      : schemaOrg;
 
     let html = replaceHeadSeo(baseHtml, {
       title,
@@ -1404,7 +1473,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageWidth: '1000',
       imageHeight: '1000',
       type: 'website',
-      schemaOrg,
+      schemaOrg: brandSchemaOut,
       initialData: {
         type: 'shop',
         products: activeProducts.slice(0, 60)
