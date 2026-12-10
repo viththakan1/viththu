@@ -402,8 +402,8 @@ export const ProductDetailPage = () => {
   return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentImageIndex, galleryImages, isLightboxOpen]);
 
-  // Loading state: Show skeleton while fetching product from API or while store is initializing
-  if (isFetchingProduct || (!product && loading)) {
+  // Loading state: Show skeleton only when product is not yet available
+  if (!product && (isFetchingProduct || loading)) {
     return <ProductDetailSkeleton />;
   }
 
