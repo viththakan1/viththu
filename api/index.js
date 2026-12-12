@@ -324,6 +324,11 @@ app.get(['/', '/shop', '/cosmetics', '/appliances', '/fashion', '/brands', '/ord
   } catch (err) {
     console.error('SSR error in serverless:', err);
   }
+  const fallbackHtml = getBaseHtml();
+  if (fallbackHtml) {
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    return res.status(200).send(fallbackHtml);
+  }
   next();
 });
 
