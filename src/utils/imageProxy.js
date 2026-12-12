@@ -95,8 +95,12 @@ export const proxyImageUrl = (url, options = {}) => {
     options.quality ? `&q=${Math.round(options.quality)}` : ''
   ].join('');
 
-  // Keep inline base64 and client-created blob URLs untouched
-  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+  // Keep inline base64, client-created blob URLs, and public CDNs that block datacenter proxies untouched
+  if (
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:') ||
+    trimmed.includes('assets.unileversolutions.com')
+  ) {
     return trimmed;
   }
 
