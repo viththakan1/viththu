@@ -1,15 +1,13 @@
 services:
   - type: web
-    name: haveitall-store
+    name: haveitall-backend
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build && cd server && npm install
+    region: singapore
+    buildCommand: npm install
     startCommand: node server/server.js
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 10000
-      - key: MONGODB_URI
-        sync: false
-
+        value: 5000
