@@ -258,8 +258,16 @@ app.get('{*splat}', async (req, res, next) => {
     ? path.join(distPath, 'index.html')
     : path.join(__dirname, '../index.html');
 
+  if (req.path.startsWith('/brands/')) {
+    const slug = req.path.slice('/brands/'.length).replace(/\/+$/, '');
+    if (slug) {
+      return res.redirect(301, `/brand/${slug}`);
+    }
+  }
+
   if (fs.existsSync(indexPath)) {
     try {
+      await connectDB();
       const baseHtml = fs.readFileSync(indexPath, 'utf-8');
       const [products, brands, categories, reviews] = await Promise.all([
         Product.find().lean().catch(() => []),
@@ -271,6 +279,10 @@ app.get('{*splat}', async (req, res, next) => {
 
       if (result.redirect) {
         return res.redirect(result.status || 301, result.redirect);
+      }
+
+      if (result.status === 404 && products.length === 0) {
+        return res.status(200).send(baseHtml);
       }
 
       return res.status(result.status || 200).send(result.html);

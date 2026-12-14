@@ -1,7 +1,7 @@
 // Cloudflare Worker entry: proxies API & SSR SEO routes to BACKEND_ORIGIN (Render)
 // and serves static assets from ./dist via env.ASSETS.
 
-const SSR_PREFIXES = ['/product/', '/brand/', '/category/'];
+const SSR_PREFIXES = ['/product/', '/brand/', '/brands/', '/category/'];
 const SSR_EXACT = new Set([
   '/',
   '/shop',
