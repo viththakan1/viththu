@@ -3,6 +3,9 @@
   "name": "haveitall",
   "main": "worker.js",
   "compatibility_date": "2026-12-14",
+  "vars": {
+    "BACKEND_ORIGIN": "https://haveitall-lk.onrender.com"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
