@@ -1,0 +1,58 @@
+// Cloudflare Worker entry: proxies API & SSR SEO routes to BACKEND_ORIGIN (Render)
+// and serves static assets from ./dist via env.ASSETS.
+
+const SSR_PREFIXES = ['/product/', '/brand/', '/category/'];
+const SSR_EXACT = new Set([
+  '/',
+  '/shop',
+  '/cosmetics',
+  '/appliances',
+  '/fashion',
+  '/brands',
+  '/order-tracking',
+  '/track-order',
+  '/faq',
+  '/contact',
+  '/sitemap.xml',
+  '/sitemap',
+  '/sitemap_index.xml',
+  '/sitemap-index.xml',
+  '/robots.txt',
+  '/llms.txt',
+  '/llms-full.txt'
+]);
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    // Serve static files directly from Cloudflare Worker Assets
+    if (
+      path.startsWith('/assets/') ||
+      path.startsWith('/images/') ||
+      path === '/haveitall-logo.webp' ||
+      path === '/favicon.ico' ||
+      path === '/manifest.json' ||
+      path === '/site.webmanifest'
+    ) {
+      return env.ASSETS.fetch(request);
+    }
+
+    const isApi = path.startsWith('/api/');
+    const isSsr = SSR_EXACT.has(path) || SSR_PREFIXES.some((p) => path.startsWith(p));
+
+    if ((isApi || isSsr) && env.BACKEND_ORIGIN) {
+      const targetUrl = `${env.BACKEND_ORIGIN.replace(/\/+$/, '')}${path}${url.search}`;
+      const proxyReq = new Request(targetUrl, {
+        method: request.method,
+        headers: request.headers,
+        body: request.method !== 'GET' && request.method !== 'HEAD' ? request.body : undefined,
+        redirect: 'manual'
+      });
+      return fetch(proxyReq);
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};
