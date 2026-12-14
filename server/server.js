@@ -249,8 +249,8 @@ app.get(['/sitemap.xml', '/sitemap', '/api/sitemap', '/api/sitemap.xml'], async 
 const distPath = path.join(__dirname, '../dist');
 app.use(express.static(distPath));
 
-app.get('{*splat}', async (req, res, next) => {
-  if (req.path.startsWith('/api')) {
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' || req.path.startsWith('/api')) {
     return next();
   }
 
