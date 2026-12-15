@@ -416,22 +416,30 @@ export const buildBrandMetaDescription = (brand = {}, brandProducts = []) => {
   const dualName = applyDualBrandSpelling(rawName);
   const closing = 'Ready stock with islandwide COD at haveitall.lk.';
 
-  const rawTopNames = (Array.isArray(brandProducts) ? brandProducts : [])
-    .slice(0, 3)
-    .map(p => stripSupplementWords(normalizeBrandSpelling(p?.name || p?.title || '')))
+  const productSnippets = (Array.isArray(brandProducts) ? brandProducts : [])
+    .slice(0, 4)
+    .map((p) => {
+      const pName = stripSupplementWords(normalizeBrandSpelling(p?.name || p?.title || ''));
+      if (!pName) return '';
+      const pNum = Number(p?.price);
+      return Number.isFinite(pNum) && pNum > 0
+        ? `${pName}. LKR ${pNum.toLocaleString('en-LK')}`
+        : pName;
+    })
     .filter(Boolean);
 
-  const tryCompose = (namesList) => {
-    const joined = namesList.join(', ');
-    const snippet = joined ? `—${joined}` : '';
-    return cleanWhitespace(
-      `Shop 100% authentic ${dualName} skincare & beauty in Sri Lanka${snippet}. ${closing}`
-    );
-  };
-
-  for (let count = Math.min(3, rawTopNames.length); count >= 1; count -= 1) {
-    const cand = tryCompose(rawTopNames.slice(0, count));
-    if (cand.length >= 135 && cand.length <= 160) return cand;
+  if (productSnippets.length > 0) {
+    let joined = productSnippets[0];
+    for (let i = 1; i < productSnippets.length; i += 1) {
+      const next = `${joined} ; ${productSnippets[i]}`;
+      if (next.length <= 160) {
+        joined = next;
+      } else {
+        break;
+      }
+    }
+    if (joined.length <= 160) return joined;
+    return trimAtWordBoundary(joined, 160);
   }
 
   const baseNoList = cleanWhitespace(
