@@ -35,6 +35,7 @@ import {
 export const AdminOrders = () => {
   const {
     orders,
+    products,
     refreshOrders,
     updateOrderStatus,
     arrangePartialDelivery,
@@ -97,137 +98,7 @@ export const AdminOrders = () => {
         refreshOrders();
       }
     }, 15000);
-    const handleExportOrdersCsv = () => {
-    const rowsToExport = filtered.length > 0 ? filtered : orders;
-    if (!rowsToExport || rowsToExport.length === 0) return;
-
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '';
-      const str = String(val);
-      if (/[",\n\r]/.test(str)) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const headers = [
-      'Order ID',
-      'Date',
-      'Created At',
-      'Delivered At',
-      'Status',
-      'Payment Method',
-      'Payment Receipt URL',
-      'Customer Name',
-      'User ID',
-      'Customer ID',
-      'Phone',
-      'Telephone 1',
-      'Telephone 2',
-      'Email',
-      'Customer Email',
-      'Address',
-      'City',
-      'Postal Code',
-      'Notes',
-      'Subtotal (LKR)',
-      'Discount (LKR)',
-      'Coupon Code',
-      'Shipping (LKR)',
-      'Total (LKR)',
-      'Waybill Number',
-      'Tracking Number',
-      'Courier Partner',
-      'Dropshipper ID',
-      'Vendor ID',
-      'Items Count',
-      'Items Summary',
-      'Items JSON',
-      'Shipments Count',
-      'Shipments Summary',
-      'Shipments JSON',
-      'Status History'
-    ];
-
-    const csvRows = [headers.map(escapeCsv).join(',')];
-
-    for (const o of rowsToExport) {
-      const items = Array.isArray(o.items) ? o.items : [];
-      const shipments = Array.isArray(o.shipments) ? o.shipments : [];
-      const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
-
-      const itemsSummary = items
-        .map((it) => {
-          const variant = [it.color, it.size].filter(Boolean).join('/');
-          const status = it.fulfillmentStatus ? ` [${it.fulfillmentStatus}]` : '';
-          const wb = it.waybillNumber ? ` (WB:${it.waybillNumber})` : '';
-          return `${it.name || it.id || 'Item'}${variant ? ` (${variant})` : ''} x${it.qty || 1} @ ${it.price ?? ''}${status}${wb}`;
-        })
-        .join(' | ');
-
-      const shipmentsSummary = shipments
-        .map((s) => `${s.shipmentId || ''}: ${s.courierPartner || ''} WB:${s.waybillNumber || ''} TRK:${s.trackingNumber || ''} [${s.status || ''}] Total:${s.parcelTotal ?? 0}`)
-        .join(' | ');
-
-      const historySummary = history
-        .map((h) => `${h.timestamp || ''}: ${h.status || ''}${h.note ? ` (${h.note})` : ''}`)
-        .join(' | ');
-
-      const row = [
-        o.id || o._id || '',
-        o.date || '',
-        o.createdAt || '',
-        o.deliveredAt || '',
-        o.status || '',
-        o.paymentMethod || '',
-        o.paymentReceiptUrl || '',
-        o.customer || '',
-        o.userId || '',
-        o.customerId || '',
-        o.phone || '',
-        o.telephone1 || '',
-        o.telephone2 || '',
-        o.email || '',
-        o.customerEmail || '',
-        o.address || '',
-        o.city || '',
-        o.postalCode || '',
-        o.notes || '',
-        o.subtotal ?? '',
-        o.discount ?? 0,
-        o.couponCode || '',
-        o.shipping ?? 0,
-        o.total ?? '',
-        o.waybillNumber || '',
-        o.trackingNumber || '',
-        o.courierPartner || '',
-        o.dropshipperId || '',
-        o.vendorId || '',
-        items.length,
-        itemsSummary,
-        JSON.stringify(items),
-        shipments.length,
-        shipmentsSummary,
-        JSON.stringify(shipments),
-        historySummary
-      ];
-
-      csvRows.push(row.map(escapeCsv).join(','));
-    }
-
-    const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const stamp = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `haveitall-orders-full-${stamp}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  return () => clearInterval(interval);
+    return () => clearInterval(interval);
   }, [refreshOrders]);
 
   const handleRefresh = async () => {
@@ -397,6 +268,25 @@ export const AdminOrders = () => {
     const rowsToExport = filtered.length > 0 ? filtered : orders;
     if (!rowsToExport || rowsToExport.length === 0) return;
 
+    const productLookup = new Map();
+    if (Array.isArray(products)) {
+      for (const p of products) {
+        if (!p) continue;
+        const pName = p.name || p.title || '';
+        if (p.id && pName) productLookup.set(String(p.id), pName);
+        if (p._id && pName) productLookup.set(String(p._id), pName);
+      }
+    }
+
+    const resolveItemName = (it) => {
+      if (!it) return 'Item';
+      if (it.name && String(it.name).trim()) return String(it.name).trim();
+      if (it.title && String(it.title).trim()) return String(it.title).trim();
+      if (it.productName && String(it.productName).trim()) return String(it.productName).trim();
+      const byId = it.id ? productLookup.get(String(it.id)) : '';
+      return byId || String(it.id || 'Item');
+    };
+
     const escapeCsv = (val) => {
       if (val === null || val === undefined) return '';
       const str = String(val);
@@ -436,6 +326,7 @@ export const AdminOrders = () => {
       'Courier Partner',
       'Dropshipper ID',
       'Vendor ID',
+      'Product Names',
       'Items Count',
       'Items Summary',
       'Items JSON',
@@ -452,12 +343,17 @@ export const AdminOrders = () => {
       const shipments = Array.isArray(o.shipments) ? o.shipments : [];
       const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
 
+      const productNames = items
+        .map((it) => `${resolveItemName(it)} (x${it.qty || 1})`)
+        .join(', ');
+
       const itemsSummary = items
         .map((it) => {
+          const itemName = resolveItemName(it);
           const variant = [it.color, it.size].filter(Boolean).join('/');
           const status = it.fulfillmentStatus ? ` [${it.fulfillmentStatus}]` : '';
           const wb = it.waybillNumber ? ` (WB:${it.waybillNumber})` : '';
-          return `${it.name || it.id || 'Item'}${variant ? ` (${variant})` : ''} x${it.qty || 1} @ ${it.price ?? ''}${status}${wb}`;
+          return `${itemName}${variant ? ` (${variant})` : ''} x${it.qty || 1} @ ${it.price ?? ''}${status}${wb}`;
         })
         .join(' | ');
 
@@ -499,6 +395,7 @@ export const AdminOrders = () => {
         o.courierPartner || '',
         o.dropshipperId || '',
         o.vendorId || '',
+        productNames,
         items.length,
         itemsSummary,
         JSON.stringify(items),
@@ -664,137 +561,7 @@ export const AdminOrders = () => {
                       {(() => {
                         const hasPendingRestock = Array.isArray(order.products) && order.products.some(p => p.fulfillmentStatus === 'Pending Restock');
                         const isDispatchedStatus = (order.status === 'Shipped' || order.status === 'Delivered') && !hasPendingRestock;
-                        const handleExportOrdersCsv = () => {
-    const rowsToExport = filtered.length > 0 ? filtered : orders;
-    if (!rowsToExport || rowsToExport.length === 0) return;
-
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '';
-      const str = String(val);
-      if (/[",\n\r]/.test(str)) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const headers = [
-      'Order ID',
-      'Date',
-      'Created At',
-      'Delivered At',
-      'Status',
-      'Payment Method',
-      'Payment Receipt URL',
-      'Customer Name',
-      'User ID',
-      'Customer ID',
-      'Phone',
-      'Telephone 1',
-      'Telephone 2',
-      'Email',
-      'Customer Email',
-      'Address',
-      'City',
-      'Postal Code',
-      'Notes',
-      'Subtotal (LKR)',
-      'Discount (LKR)',
-      'Coupon Code',
-      'Shipping (LKR)',
-      'Total (LKR)',
-      'Waybill Number',
-      'Tracking Number',
-      'Courier Partner',
-      'Dropshipper ID',
-      'Vendor ID',
-      'Items Count',
-      'Items Summary',
-      'Items JSON',
-      'Shipments Count',
-      'Shipments Summary',
-      'Shipments JSON',
-      'Status History'
-    ];
-
-    const csvRows = [headers.map(escapeCsv).join(',')];
-
-    for (const o of rowsToExport) {
-      const items = Array.isArray(o.items) ? o.items : [];
-      const shipments = Array.isArray(o.shipments) ? o.shipments : [];
-      const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
-
-      const itemsSummary = items
-        .map((it) => {
-          const variant = [it.color, it.size].filter(Boolean).join('/');
-          const status = it.fulfillmentStatus ? ` [${it.fulfillmentStatus}]` : '';
-          const wb = it.waybillNumber ? ` (WB:${it.waybillNumber})` : '';
-          return `${it.name || it.id || 'Item'}${variant ? ` (${variant})` : ''} x${it.qty || 1} @ ${it.price ?? ''}${status}${wb}`;
-        })
-        .join(' | ');
-
-      const shipmentsSummary = shipments
-        .map((s) => `${s.shipmentId || ''}: ${s.courierPartner || ''} WB:${s.waybillNumber || ''} TRK:${s.trackingNumber || ''} [${s.status || ''}] Total:${s.parcelTotal ?? 0}`)
-        .join(' | ');
-
-      const historySummary = history
-        .map((h) => `${h.timestamp || ''}: ${h.status || ''}${h.note ? ` (${h.note})` : ''}`)
-        .join(' | ');
-
-      const row = [
-        o.id || o._id || '',
-        o.date || '',
-        o.createdAt || '',
-        o.deliveredAt || '',
-        o.status || '',
-        o.paymentMethod || '',
-        o.paymentReceiptUrl || '',
-        o.customer || '',
-        o.userId || '',
-        o.customerId || '',
-        o.phone || '',
-        o.telephone1 || '',
-        o.telephone2 || '',
-        o.email || '',
-        o.customerEmail || '',
-        o.address || '',
-        o.city || '',
-        o.postalCode || '',
-        o.notes || '',
-        o.subtotal ?? '',
-        o.discount ?? 0,
-        o.couponCode || '',
-        o.shipping ?? 0,
-        o.total ?? '',
-        o.waybillNumber || '',
-        o.trackingNumber || '',
-        o.courierPartner || '',
-        o.dropshipperId || '',
-        o.vendorId || '',
-        items.length,
-        itemsSummary,
-        JSON.stringify(items),
-        shipments.length,
-        shipmentsSummary,
-        JSON.stringify(shipments),
-        historySummary
-      ];
-
-      csvRows.push(row.map(escapeCsv).join(','));
-    }
-
-    const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const stamp = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `haveitall-orders-full-${stamp}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  return (
+                        return (
                           <button
                             type="button"
                             onClick={() => handleFardarDispatch(order.id)}
@@ -1033,137 +800,7 @@ export const AdminOrders = () => {
                   selectedItemIndices.length > 0 &&
                   (uncheckedPendingCount > 0 || (Array.isArray(viewingOrder.shipments) && viewingOrder.shipments.length > 0));
 
-                const handleExportOrdersCsv = () => {
-    const rowsToExport = filtered.length > 0 ? filtered : orders;
-    if (!rowsToExport || rowsToExport.length === 0) return;
-
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '';
-      const str = String(val);
-      if (/[",\n\r]/.test(str)) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const headers = [
-      'Order ID',
-      'Date',
-      'Created At',
-      'Delivered At',
-      'Status',
-      'Payment Method',
-      'Payment Receipt URL',
-      'Customer Name',
-      'User ID',
-      'Customer ID',
-      'Phone',
-      'Telephone 1',
-      'Telephone 2',
-      'Email',
-      'Customer Email',
-      'Address',
-      'City',
-      'Postal Code',
-      'Notes',
-      'Subtotal (LKR)',
-      'Discount (LKR)',
-      'Coupon Code',
-      'Shipping (LKR)',
-      'Total (LKR)',
-      'Waybill Number',
-      'Tracking Number',
-      'Courier Partner',
-      'Dropshipper ID',
-      'Vendor ID',
-      'Items Count',
-      'Items Summary',
-      'Items JSON',
-      'Shipments Count',
-      'Shipments Summary',
-      'Shipments JSON',
-      'Status History'
-    ];
-
-    const csvRows = [headers.map(escapeCsv).join(',')];
-
-    for (const o of rowsToExport) {
-      const items = Array.isArray(o.items) ? o.items : [];
-      const shipments = Array.isArray(o.shipments) ? o.shipments : [];
-      const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
-
-      const itemsSummary = items
-        .map((it) => {
-          const variant = [it.color, it.size].filter(Boolean).join('/');
-          const status = it.fulfillmentStatus ? ` [${it.fulfillmentStatus}]` : '';
-          const wb = it.waybillNumber ? ` (WB:${it.waybillNumber})` : '';
-          return `${it.name || it.id || 'Item'}${variant ? ` (${variant})` : ''} x${it.qty || 1} @ ${it.price ?? ''}${status}${wb}`;
-        })
-        .join(' | ');
-
-      const shipmentsSummary = shipments
-        .map((s) => `${s.shipmentId || ''}: ${s.courierPartner || ''} WB:${s.waybillNumber || ''} TRK:${s.trackingNumber || ''} [${s.status || ''}] Total:${s.parcelTotal ?? 0}`)
-        .join(' | ');
-
-      const historySummary = history
-        .map((h) => `${h.timestamp || ''}: ${h.status || ''}${h.note ? ` (${h.note})` : ''}`)
-        .join(' | ');
-
-      const row = [
-        o.id || o._id || '',
-        o.date || '',
-        o.createdAt || '',
-        o.deliveredAt || '',
-        o.status || '',
-        o.paymentMethod || '',
-        o.paymentReceiptUrl || '',
-        o.customer || '',
-        o.userId || '',
-        o.customerId || '',
-        o.phone || '',
-        o.telephone1 || '',
-        o.telephone2 || '',
-        o.email || '',
-        o.customerEmail || '',
-        o.address || '',
-        o.city || '',
-        o.postalCode || '',
-        o.notes || '',
-        o.subtotal ?? '',
-        o.discount ?? 0,
-        o.couponCode || '',
-        o.shipping ?? 0,
-        o.total ?? '',
-        o.waybillNumber || '',
-        o.trackingNumber || '',
-        o.courierPartner || '',
-        o.dropshipperId || '',
-        o.vendorId || '',
-        items.length,
-        itemsSummary,
-        JSON.stringify(items),
-        shipments.length,
-        shipmentsSummary,
-        JSON.stringify(shipments),
-        historySummary
-      ];
-
-      csvRows.push(row.map(escapeCsv).join(','));
-    }
-
-    const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const stamp = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `haveitall-orders-full-${stamp}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  return (
+                return (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -1195,137 +832,7 @@ export const AdminOrders = () => {
                         const isChecked = selectedItemIndices.includes(i);
                         const isPendingRestock = item.fulfillmentStatus === 'Pending Restock';
 
-                        const handleExportOrdersCsv = () => {
-    const rowsToExport = filtered.length > 0 ? filtered : orders;
-    if (!rowsToExport || rowsToExport.length === 0) return;
-
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '';
-      const str = String(val);
-      if (/[",\n\r]/.test(str)) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const headers = [
-      'Order ID',
-      'Date',
-      'Created At',
-      'Delivered At',
-      'Status',
-      'Payment Method',
-      'Payment Receipt URL',
-      'Customer Name',
-      'User ID',
-      'Customer ID',
-      'Phone',
-      'Telephone 1',
-      'Telephone 2',
-      'Email',
-      'Customer Email',
-      'Address',
-      'City',
-      'Postal Code',
-      'Notes',
-      'Subtotal (LKR)',
-      'Discount (LKR)',
-      'Coupon Code',
-      'Shipping (LKR)',
-      'Total (LKR)',
-      'Waybill Number',
-      'Tracking Number',
-      'Courier Partner',
-      'Dropshipper ID',
-      'Vendor ID',
-      'Items Count',
-      'Items Summary',
-      'Items JSON',
-      'Shipments Count',
-      'Shipments Summary',
-      'Shipments JSON',
-      'Status History'
-    ];
-
-    const csvRows = [headers.map(escapeCsv).join(',')];
-
-    for (const o of rowsToExport) {
-      const items = Array.isArray(o.items) ? o.items : [];
-      const shipments = Array.isArray(o.shipments) ? o.shipments : [];
-      const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
-
-      const itemsSummary = items
-        .map((it) => {
-          const variant = [it.color, it.size].filter(Boolean).join('/');
-          const status = it.fulfillmentStatus ? ` [${it.fulfillmentStatus}]` : '';
-          const wb = it.waybillNumber ? ` (WB:${it.waybillNumber})` : '';
-          return `${it.name || it.id || 'Item'}${variant ? ` (${variant})` : ''} x${it.qty || 1} @ ${it.price ?? ''}${status}${wb}`;
-        })
-        .join(' | ');
-
-      const shipmentsSummary = shipments
-        .map((s) => `${s.shipmentId || ''}: ${s.courierPartner || ''} WB:${s.waybillNumber || ''} TRK:${s.trackingNumber || ''} [${s.status || ''}] Total:${s.parcelTotal ?? 0}`)
-        .join(' | ');
-
-      const historySummary = history
-        .map((h) => `${h.timestamp || ''}: ${h.status || ''}${h.note ? ` (${h.note})` : ''}`)
-        .join(' | ');
-
-      const row = [
-        o.id || o._id || '',
-        o.date || '',
-        o.createdAt || '',
-        o.deliveredAt || '',
-        o.status || '',
-        o.paymentMethod || '',
-        o.paymentReceiptUrl || '',
-        o.customer || '',
-        o.userId || '',
-        o.customerId || '',
-        o.phone || '',
-        o.telephone1 || '',
-        o.telephone2 || '',
-        o.email || '',
-        o.customerEmail || '',
-        o.address || '',
-        o.city || '',
-        o.postalCode || '',
-        o.notes || '',
-        o.subtotal ?? '',
-        o.discount ?? 0,
-        o.couponCode || '',
-        o.shipping ?? 0,
-        o.total ?? '',
-        o.waybillNumber || '',
-        o.trackingNumber || '',
-        o.courierPartner || '',
-        o.dropshipperId || '',
-        o.vendorId || '',
-        items.length,
-        itemsSummary,
-        JSON.stringify(items),
-        shipments.length,
-        shipmentsSummary,
-        JSON.stringify(shipments),
-        historySummary
-      ];
-
-      csvRows.push(row.map(escapeCsv).join(','));
-    }
-
-    const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const stamp = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `haveitall-orders-full-${stamp}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  return (
+                        return (
                           <div
                             key={i}
                             onClick={() => !alreadyDispatched && handleToggleItemSelection(i)}
