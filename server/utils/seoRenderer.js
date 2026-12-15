@@ -1115,7 +1115,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageWidth: '1000',
       imageHeight: '1000',
       type: 'website',
-      schemaOrg: brandSchemaOut,
+      schemaOrg,
       initialData: initialDataPayload
     });
 
@@ -1321,7 +1321,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageWidth: '1000',
       imageHeight: '1000',
       type: 'website',
-      schemaOrg: brandSchemaOut,
+      schemaOrg,
       initialData: initialDataPayload
     });
 
