@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { Product, generateUniqueProductSlug } from '../models/Product.js';
 import { Brand } from '../models/Brand.js';
 import { searchCatalog } from '../../src/utils/searchHelpers.js';
+import { invalidateProductFeedCache } from '../services/openaiProductFeed.js';
 import { toSlug, createSlug } from '../utils/slug.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 import { escapeRegex } from '../utils/sanitize.js';
@@ -112,6 +113,7 @@ router.get('/:identifier', async (req, res) => {
     }
 
     if (!product) return res.status(404).json({ error: 'Product not found' });
+    invalidateProductFeedCache();
     res.json(product);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -219,6 +221,7 @@ router.post('/', authenticate, requireRole('admin', 'superadmin', 'vendor'), asy
       { upsert: true, new: true, runValidators: true }
     );
     console.log(`✅ Product "${product.name}" (Slug: ${product.slug}) saved to MongoDB Atlas!`);
+    invalidateProductFeedCache();
     res.status(201).json(product);
   } catch (err) {
     console.error('❌ Error saving product:', err.message);
@@ -275,6 +278,7 @@ router.post('/bulk', authenticate, requireRole('admin', 'superadmin'), async (re
 
     await Product.bulkWrite(operations);
     console.log(`✅ Bulk synced ${products.length} products to MongoDB Atlas!`);
+    invalidateProductFeedCache();
     res.json({ message: `Successfully synced ${products.length} products with MongoDB`, count: products.length });
   } catch (err) {
     console.error('❌ Bulk sync error:', err.message);
@@ -338,6 +342,7 @@ router.put('/:id', authenticate, requireRole('admin', 'superadmin', 'vendor'), a
     );
     if (!product) return res.status(404).json({ error: 'Product not found' });
     console.log(`✅ Product "${product.name}" (Slug: ${product.slug}) updated in MongoDB Atlas!`);
+    invalidateProductFeedCache();
     res.json(product);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -353,6 +358,7 @@ router.delete('/:id', authenticate, requireRole('admin', 'superadmin'), async (r
     const product = await Product.findOneAndDelete(idQuery);
     if (!product) return res.status(404).json({ error: 'Product not found' });
     console.log(`✅ Product ID ${req.params.id} deleted from MongoDB Atlas!`);
+    invalidateProductFeedCache();
     res.json({ message: 'Product deleted successfully', id: req.params.id });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete product' });

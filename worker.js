@@ -19,7 +19,8 @@ const SSR_EXACT = new Set([
   '/sitemap-index.xml',
   '/robots.txt',
   '/llms.txt',
-  '/llms-full.txt'
+  '/llms-full.txt',
+  '/products-feed.csv'
 ]);
 
 export default {

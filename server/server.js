@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '.env') });
 import { connectDB } from './config/db.js';
 import { generateSitemapXml, generateRobotsTxt, renderSSRHtml } from './utils/seoRenderer.js';
+import { getCachedOpenAiProductFeed } from './services/openaiProductFeed.js';
 
 import { Product } from './models/Product.js';
 import { Category } from './models/Category.js';
@@ -242,6 +243,20 @@ app.get(['/sitemap.xml', '/sitemap', '/api/sitemap', '/api/sitemap.xml'], async 
   } catch (err) {
     const xml = generateSitemapXml();
     return res.status(200).send(xml);
+  }
+});
+
+// Public OpenAI Agentic Commerce Product Feed (CSV)
+app.get('/products-feed.csv', async (req, res) => {
+  try {
+    await connectDB();
+    const { csv } = await getCachedOpenAiProductFeed();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.status(200).send(csv);
+  } catch (err) {
+    console.error('[OpenAI Product Feed] Error:', err);
+    return res.status(500).type('text/plain').send('Failed to generate product feed');
   }
 });
 

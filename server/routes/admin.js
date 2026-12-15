@@ -4,6 +4,7 @@ import { connectDB } from '../config/db.js';
 import { Admin } from '../models/Admin.js';
 import { Order } from '../models/Order.js';
 import { sendShippedNotifications } from '../services/orderNotifications.js';
+import { getCachedOpenAiProductFeed } from '../services/openaiProductFeed.js';
 import { backfillProductSlugs } from '../utils/backfillSlugs.js';
 import { generateToken, comparePassword, hashPassword, authenticate, requireRole } from '../utils/auth.js';
 import { authLimiter } from '../utils/rateLimiter.js';
@@ -181,6 +182,21 @@ router.patch('/orders/:id/status', authenticate, requireRole('superadmin', 'admi
     res.json({ success: true, order: updatedOrder });
   } catch (err) {
     res.status(400).json({ error: err.message || 'Failed to update order status' });
+  }
+});
+
+// GET /api/admin/feed-status — OpenAI Product Feed validation & cache status (Admin only)
+router.get('/feed-status', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
+  try {
+    const { summary, cached } = await getCachedOpenAiProductFeed();
+    return res.json({
+      status: 'ready',
+      endpoint: '/products-feed.csv',
+      cached,
+      ...summary
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to inspect product feed status' });
   }
 });
 
