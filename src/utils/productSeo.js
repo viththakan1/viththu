@@ -140,7 +140,7 @@ const stripSupplementWords = (str = '') => {
  */
 export const buildProductMetaDescription = (product = {}) => {
   if (!product) {
-    return 'Buy 100% authentic skincare & cosmetics in Sri Lanka. Fast delivery & Islandwide COD at haveitall.lk.';
+    return 'Buy 100% authentic skincare & cosmetics in Sri Lanka. Fast delivery & Islandwide Cash on Delivery at haveitall.lk.';
   }
 
   const explicitMeta = cleanWhitespace(product.metaDescription);
@@ -156,9 +156,9 @@ export const buildProductMetaDescription = (product = {}) => {
   const nameIncludesSize = sizes.length === 1 && cleanName.toLowerCase().replace(/\s+/g, '').includes(sizes[0].toLowerCase().replace(/\s+/g, ''));
   const sizePart = sizesLabel && !nameIncludesSize ? ` ${sizesLabel}` : '';
 
-  const fullClosing = 'Islandwide COD at haveitall.lk.';
-  const richClosing = 'Fast delivery & Islandwide COD at haveitall.lk.';
-  const extraRichClosing = '100% genuine quality with Islandwide COD at haveitall.lk.';
+  const fullClosing = 'Islandwide Cash on Delivery at haveitall.lk.';
+  const richClosing = 'Fast delivery & Islandwide Cash on Delivery at haveitall.lk.';
+  const extraRichClosing = '100% genuine quality with Islandwide Cash on Delivery at haveitall.lk.';
 
   const buildCandidate = (nameStr, sizeStr, closingStr) =>
     cleanWhitespace(`Buy authentic ${nameStr}${sizeStr} in Sri Lanka at Rs. ${formattedPrice}. ${closingStr}`);
@@ -181,7 +181,7 @@ export const buildProductMetaDescription = (product = {}) => {
   }
 
   // 4. If < 135, pad cleanly with authentic Sri Lanka trust phrase
-  const padded = buildCandidate(cleanName, sizePart, '100% genuine quality & fast delivery. Islandwide COD at haveitall.lk.');
+  const padded = buildCandidate(cleanName, sizePart, '100% genuine quality & fast delivery. Islandwide Cash on Delivery at haveitall.lk.');
   if (padded.length <= 160) return padded;
 
   return buildCandidate(cleanName, sizePart, richClosing).slice(0, 160);
@@ -414,7 +414,7 @@ export const buildBrandMetaDescription = (brand = {}, brandProducts = []) => {
 
   const rawName = normalizeBrandSpelling(brand?.name || 'Brand');
   const dualName = applyDualBrandSpelling(rawName);
-  const closing = 'Ready stock with islandwide COD at haveitall.lk.';
+  const closing = 'Ready stock with islandwide Cash on Delivery at haveitall.lk.';
 
   const productSnippets = (Array.isArray(brandProducts) ? brandProducts : [])
     .slice(0, 4)

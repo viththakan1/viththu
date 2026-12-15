@@ -639,11 +639,71 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
   if (cleanPath === '/suppliments' || cleanPath.startsWith('/suppliments/')) {
     return { redirect: cleanPath.replace('/suppliments', '/supplements'), status: 301 };
   }
+  if (cleanPath === '/category/suppliments' || cleanPath.startsWith('/category/suppliments/')) {
+    return { redirect: cleanPath.replace('/category/suppliments', '/category/supplements'), status: 301 };
+  }
+  if (cleanPath === '/category/applieances' || cleanPath.startsWith('/category/applieances/')) {
+    return { redirect: cleanPath.replace('/category/applieances', '/category/appliances'), status: 301 };
+  }
 
   // 2. Check Product Detail Page
   const productMatch = cleanPath.match(/^\/product\/(.+)$/);
   if (productMatch) {
     const rawParam = decodeURIComponent(productMatch[1]);
+    const normalizedParam = rawParam.toLowerCase().trim();
+
+    // Explicit 301 redirects for consolidated/legacy Chicnutrix URLs
+    const LEGACY_PRODUCT_REDIRECTS = {
+      'chicnutrix-glow-glutathione-tablets': '/product/chicnutrix-glow-glutathione-effervescent-tablets-with-vitamin-c',
+      '1793250167558': '/product/chicnutrix-glow-glutathione-marine-collagen'
+    };
+    if (LEGACY_PRODUCT_REDIRECTS[normalizedParam]) {
+      return { redirect: LEGACY_PRODUCT_REDIRECTS[normalizedParam], status: 301 };
+    }
+
+    // Legacy dummy/seed product slugs: 301 if a real MongoDB product exists, otherwise 410 Gone
+    const GONE_DUMMY_SLUGS = new Set([
+      'ceramide-barrier-hydrating-daily-cleanser',
+      'madagascar-centella-soothing-barrier-cream',
+      'oziva-phyto-ceramides-skin-hydration-capsules',
+      'velvet-matte-weightless-liquid-lipstick',
+      'luminous-silk-radiance-liquid-foundation-spf-25',
+      'rosemary-scalp-and-hair-strengthening-growth-oil',
+      'ultralight-invisible-gel-sunscreen-spf-50-pa',
+      'midnight-amber-and-sandalwood-eau-de-parfum',
+      'pure-rosewater-facial-mist-and-botanical-toner'
+    ]);
+    if (GONE_DUMMY_SLUGS.has(normalizedParam)) {
+      const realMatch = Array.isArray(products)
+        ? products.find((p) => p && p.isDeleted !== true && p.status !== 'inactive' && (p.slug === normalizedParam || toSlug(p.name || p.title || '') === normalizedParam))
+        : null;
+      if (realMatch) {
+        const realSlug = realMatch.slug || toSlug(realMatch.name || realMatch.title || realMatch.id);
+        if (realSlug && realSlug !== normalizedParam) {
+          return { redirect: `/product/${realSlug}`, status: 301 };
+        }
+      } else {
+        const goneTitle = 'Product Permanently Removed (410) | HaveItAll.lk';
+        const goneDesc = 'This product is no longer available on HaveItAll.lk. Explore 100% authentic skincare, cosmetics, and supplements in Sri Lanka.';
+        let html = replaceHeadSeo(baseHtml, {
+          title: goneTitle,
+          description: goneDesc,
+          canonicalUrl: null,
+          robots: 'noindex, nofollow',
+          initialData: { type: 'product', product: null, notFound: true, gone: true }
+        });
+        const goneContent = `
+          <main class="ssr-410-container" style="max-width:800px;margin:80px auto;padding:32px 16px;text-align:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
+            <h1 style="font-size:32px;font-weight:800;margin-bottom:12px;color:#0f172a;">Product No Longer Available (410)</h1>
+            <p style="font-size:16px;color:#475569;margin-bottom:24px;">This item has been permanently removed from our catalog.</p>
+            <a href="/shop" style="display:inline-block;padding:12px 24px;background:#00838f;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:700;">Browse Authentic Products</a>
+          </main>
+        `;
+        html = replaceRootContent(html, goneContent);
+        return { html, status: 410 };
+      }
+    }
+
     const product = findProduct(rawParam, products);
 
     if (!product) {
