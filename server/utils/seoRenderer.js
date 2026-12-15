@@ -1355,17 +1355,17 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     `;
   };
 
-  const activeProducts = (Array.isArray(products) && products.length > 0)
+  const activeProducts = Array.isArray(products)
     ? products.filter(p => p && p.isDeleted !== true && p.status !== 'inactive')
-    : INITIAL_PRODUCTS.filter(p => p && p.isDeleted !== true && p.status !== 'inactive');
+    : [];
 
-  const activeBrands = (Array.isArray(brands) && brands.length > 0)
+  const activeBrands = Array.isArray(brands)
     ? brands.filter(b => b && b.isDeleted !== true)
-    : INITIAL_BRANDS.filter(b => b && b.isDeleted !== true);
+    : [];
 
-  const activeCategories = (Array.isArray(categories) && categories.length > 0)
+  const activeCategories = Array.isArray(categories)
     ? categories.filter(c => c && c.isDeleted !== true)
-    : INITIAL_CATEGORIES.filter(c => c && c.isDeleted !== true);
+    : [];
 
   // 5. Shop Page (/shop)
   if (cleanPath === '/shop') {
