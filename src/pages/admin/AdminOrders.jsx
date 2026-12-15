@@ -420,6 +420,287 @@ export const AdminOrders = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportOrdersHtml = () => {
+    const rowsToExport = filtered.length > 0 ? filtered : orders;
+    if (!rowsToExport || rowsToExport.length === 0) return;
+
+    const productLookup = new Map();
+    if (Array.isArray(products)) {
+      for (const p of products) {
+        if (!p) continue;
+        const pName = p.name || p.title || '';
+        if (p.id && pName) productLookup.set(String(p.id), pName);
+        if (p._id && pName) productLookup.set(String(p._id), pName);
+      }
+    }
+
+    const resolveItemName = (it) => {
+      if (!it) return 'Item';
+      if (it.name && String(it.name).trim()) return String(it.name).trim();
+      if (it.title && String(it.title).trim()) return String(it.title).trim();
+      if (it.productName && String(it.productName).trim()) return String(it.productName).trim();
+      const byId = it.id ? productLookup.get(String(it.id)) : '';
+      return byId || String(it.id || 'Item');
+    };
+
+    const normalizedOrders = rowsToExport.map((o) => {
+      const rawItems = Array.isArray(o.items) && o.items.length > 0
+        ? o.items
+        : (Array.isArray(o.products) ? o.products : []);
+      const resolvedItems = rawItems.map((it) => ({
+        ...it,
+        resolvedName: resolveItemName(it)
+      }));
+      return {
+        ...o,
+        resolvedItems
+      };
+    });
+
+    const stamp = new Date().toISOString().slice(0, 10);
+    const generatedAt = new Date().toLocaleString();
+    const safeJson = JSON.stringify(normalizedOrders).replace(/</g, '\\u003c');
+
+    const htmlDoc = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HaveItAll.lk — Orders Backup (${stamp})</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f8fafc; color: #0f172a; }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 24px 16px; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 800; }
+  .sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; }
+  .stat-label { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+  .stat-val { font-size: 20px; font-weight: 800; margin-top: 4px; color: #0f172a; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+  .controls input, .controls select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
+  .controls input { flex: 1; min-width: 240px; }
+  .table-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+  th { background: #f1f5f9; color: #475569; font-weight: 700; text-transform: uppercase; font-size: 11px; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  tbody tr { cursor: pointer; transition: background 0.12s; }
+  tbody tr:hover { background: #ecfeff; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #1e293b; white-space: nowrap; }
+  .badge-Delivered { background: #d1fae5; color: #065f46; }
+  .badge-Shipped { background: #dbeafe; color: #1e40af; }
+  .badge-Processing { background: #cffafe; color: #155e75; }
+  .badge-Payment { background: #fef3c7; color: #92400e; }
+  .badge-Cancelled { background: #ffe4e6; color: #9f1239; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #fff; border-radius: 16px; max-width: 920px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 50px rgba(0,0,0,0.25); }
+  .modal-head { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 20px; display: grid; gap: 16px; }
+  .close-btn { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; background: #f8fafc; }
+  .card h3 { margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; color: #0e7490; letter-spacing: 0.04em; }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 8px; font-size: 12px; }
+  .kv div:nth-child(odd) { color: #64748b; font-weight: 600; }
+  .kv div:nth-child(even) { color: #0f172a; word-break: break-word; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 10px; font-size: 11px; overflow: auto; max-height: 280px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>HaveItAll.lk — Complete Orders Backup</h1>
+      <div class="sub">Exported on ${generatedAt} • Click any order row to view all details &amp; ordered products</div>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="controls">
+    <input id="q" type="text" placeholder="Search by Order ID, Customer Name, Phone, Email, City, Waybill, or Product Name..." />
+    <select id="st">
+      <option value="All">All Statuses</option>
+      <option value="Payment Review">Payment Review</option>
+      <option value="Processing">Processing</option>
+      <option value="Partially Shipped">Partially Shipped</option>
+      <option value="Shipped">Shipped</option>
+      <option value="Delivered">Delivered</option>
+      <option value="Cancelled">Cancelled</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Order ID &amp; Date</th>
+          <th>Customer</th>
+          <th>Products Ordered</th>
+          <th>Total (LKR)</th>
+          <th>Payment</th>
+          <th>Waybill</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <strong id="mTitle" style="font-size:16px;">Order Details</strong>
+      <button class="close-btn" onclick="closeModal()">Close</button>
+    </div>
+    <div class="modal-body" id="mBody"></div>
+  </div>
+</div>
+
+<script>
+const ORDERS = ${safeJson};
+const esc = (v) => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmt = (n) => 'LKR ' + Number(n || 0).toLocaleString('en-LK');
+const badgeCls = (s) => {
+  if (!s) return 'badge';
+  if (s.startsWith('Payment')) return 'badge badge-Payment';
+  if (s === 'Delivered') return 'badge badge-Delivered';
+  if (s === 'Shipped' || s === 'Partially Shipped') return 'badge badge-Shipped';
+  if (s === 'Processing') return 'badge badge-Processing';
+  if (s === 'Cancelled') return 'badge badge-Cancelled';
+  return 'badge';
+};
+
+let filteredOrders = ORDERS;
+
+function renderStats(list) {
+  const rev = list.reduce((a, o) => a + Number(o.total || 0), 0);
+  const delivered = list.filter(o => o.status === 'Delivered').length;
+  const pending = list.filter(o => o.status === 'Processing' || o.status === 'Payment Review').length;
+  document.getElementById('stats').innerHTML =
+    '<div class="stat"><div class="stat-label">Showing Orders</div><div class="stat-val">' + list.length + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Total Value</div><div class="stat-val">' + fmt(rev) + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Delivered</div><div class="stat-val">' + delivered + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Processing / Review</div><div class="stat-val">' + pending + '</div></div>';
+}
+
+function renderTable() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const st = document.getElementById('st').value;
+  filteredOrders = ORDERS.filter(o => {
+    if (st !== 'All' && o.status !== st) return false;
+    if (!q) return true;
+    const itemText = (o.resolvedItems || []).map(i => (i.resolvedName || '') + ' ' + (i.id || '')).join(' ').toLowerCase();
+    const hay = [o.id, o.customer, o.phone, o.telephone1, o.telephone2, o.email, o.customerEmail, o.city, o.address, o.waybillNumber, o.trackingNumber, itemText].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  renderStats(filteredOrders);
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = filteredOrders.map((o, idx) => {
+    const prods = (o.resolvedItems || []).map(i => esc(i.resolvedName) + ' <strong>(x' + (i.qty || 1) + ')</strong>').join('<br/>');
+    return '<tr onclick="openOrder(' + idx + ')">' +
+      '<td><div class="mono">' + esc(o.id || o._id) + '</div><div style="color:#64748b;font-size:11px;">' + esc(o.date || o.createdAt || '') + '</div></td>' +
+      '<td><strong>' + esc(o.customer) + '</strong><div style="color:#64748b;font-size:11px;">' + esc(o.phone || o.telephone1 || '') + '</div><div style="color:#64748b;font-size:11px;">' + esc(o.city || '') + '</div></td>' +
+      '<td>' + (prods || '<span style="color:#94a3b8;">No items</span>') + '</td>' +
+      '<td class="mono">' + fmt(o.total) + '</td>' +
+      '<td>' + esc(o.paymentMethod || '') + '</td>' +
+      '<td class="mono">' + esc(o.waybillNumber || '-') + '</td>' +
+      '<td><span class="' + badgeCls(o.status) + '">' + esc(o.status || '') + '</span></td>' +
+      '</tr>';
+  }).join('');
+}
+
+function openOrder(idx) {
+  const o = filteredOrders[idx];
+  if (!o) return;
+  document.getElementById('mTitle').textContent = 'Order ' + (o.id || o._id || '') + ' — ' + (o.customer || '');
+  const items = o.resolvedItems || [];
+  const shipments = Array.isArray(o.shipments) ? o.shipments : [];
+  const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
+
+  const itemsRows = items.map(it => {
+    const variant = [it.color, it.size].filter(Boolean).join(' / ') || '-';
+    const lineTotal = Number(it.price || 0) * Number(it.qty || 1);
+    return '<tr>' +
+      '<td><strong>' + esc(it.resolvedName) + '</strong><div style="color:#64748b;font-size:11px;">ID: ' + esc(it.id || '') + '</div></td>' +
+      '<td>' + esc(variant) + '</td>' +
+      '<td>' + esc(it.qty || 1) + '</td>' +
+      '<td>' + fmt(it.price) + '</td>' +
+      '<td class="mono">' + fmt(lineTotal) + '</td>' +
+      '<td>' + esc(it.fulfillmentStatus || 'Pending') + (it.waybillNumber ? '<div style="font-size:11px;color:#0e7490;">WB: ' + esc(it.waybillNumber) + '</div>' : '') + '</td>' +
+      '</tr>';
+  }).join('');
+
+  const shipmentsHtml = shipments.length ? '<div class="card"><h3>Shipments / Partial Deliveries (' + shipments.length + ')</h3>' +
+    shipments.map(s => '<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:12px;"><strong>' + esc(s.shipmentId) + '</strong> — ' + esc(s.courierPartner) + ' | WB: ' + esc(s.waybillNumber) + ' | TRK: ' + esc(s.trackingNumber) + ' | Status: ' + esc(s.status) + ' | Parcel Total: ' + fmt(s.parcelTotal) + '</div>').join('') +
+    '</div>' : '';
+
+  const historyHtml = history.length ? '<div class="card"><h3>Status History</h3>' +
+    history.map(h => '<div style="padding:4px 0;font-size:12px;"><strong>' + esc(h.status) + '</strong> — ' + esc(h.timestamp) + (h.note ? ' (' + esc(h.note) + ')' : '') + '</div>').join('') +
+    '</div>' : '';
+
+  document.getElementById('mBody').innerHTML =
+    '<div class="grid-2">' +
+      '<div class="card"><h3>Customer &amp; Delivery</h3><div class="kv">' +
+        '<div>Customer</div><div>' + esc(o.customer) + '</div>' +
+        '<div>Phone</div><div>' + esc(o.phone) + '</div>' +
+        '<div>Telephone 1</div><div>' + esc(o.telephone1) + '</div>' +
+        '<div>Telephone 2</div><div>' + esc(o.telephone2) + '</div>' +
+        '<div>Email</div><div>' + esc(o.email || o.customerEmail) + '</div>' +
+        '<div>Address</div><div>' + esc(o.address) + '</div>' +
+        '<div>City</div><div>' + esc(o.city) + '</div>' +
+        '<div>Postal Code</div><div>' + esc(o.postalCode) + '</div>' +
+        '<div>User / Cust ID</div><div>' + esc([o.userId, o.customerId].filter(Boolean).join(' / ')) + '</div>' +
+        '<div>Notes</div><div>' + esc(o.notes) + '</div>' +
+      '</div></div>' +
+      '<div class="card"><h3>Order, Payment &amp; Courier</h3><div class="kv">' +
+        '<div>Order ID</div><div class="mono">' + esc(o.id || o._id) + '</div>' +
+        '<div>Date / Created</div><div>' + esc(o.date) + ' / ' + esc(o.createdAt) + '</div>' +
+        '<div>Delivered At</div><div>' + esc(o.deliveredAt) + '</div>' +
+        '<div>Status</div><div>' + esc(o.status) + '</div>' +
+        '<div>Payment Method</div><div>' + esc(o.paymentMethod) + '</div>' +
+        '<div>Receipt URL</div><div>' + (o.paymentReceiptUrl ? '<a href="' + esc(o.paymentReceiptUrl) + '" target="_blank">View Receipt</a>' : '-') + '</div>' +
+        '<div>Subtotal</div><div>' + fmt(o.subtotal) + '</div>' +
+        '<div>Discount</div><div>' + fmt(o.discount) + (o.couponCode ? ' (' + esc(o.couponCode) + ')' : '') + '</div>' +
+        '<div>Shipping</div><div>' + fmt(o.shipping) + '</div>' +
+        '<div>Total</div><div class="mono">' + fmt(o.total) + '</div>' +
+        '<div>Courier</div><div>' + esc(o.courierPartner) + '</div>' +
+        '<div>Waybill / TRK</div><div class="mono">' + esc(o.waybillNumber) + ' / ' + esc(o.trackingNumber) + '</div>' +
+        '<div>Vendor / Drop ID</div><div>' + esc([o.vendorId, o.dropshipperId].filter(Boolean).join(' / ')) + '</div>' +
+      '</div></div>' +
+    '</div>' +
+    '<div class="card"><h3>Ordered Products (' + items.length + ')</h3><div class="table-wrap"><table><thead><tr><th>Product</th><th>Variant</th><th>Qty</th><th>Unit Price</th><th>Line Total</th><th>Fulfillment</th></tr></thead><tbody>' + itemsRows + '</tbody></table></div></div>' +
+    shipmentsHtml +
+    historyHtml +
+    '<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:12px;">View Full Raw JSON Record</summary><pre>' + esc(JSON.stringify(o, null, 2)) + '</pre></details>';
+
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('open');
+}
+
+document.getElementById('q').addEventListener('input', renderTable);
+document.getElementById('st').addEventListener('change', renderTable);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+renderTable();
+</script>
+</body>
+</html>`;
+
+    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `haveitall-orders-backup-${stamp}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -431,7 +712,17 @@ export const AdminOrders = () => {
             Track customer deliveries, confirm bank transfer payments & update status ({orders.length} orders).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportOrdersHtml}
+            disabled={orders.length === 0}
+            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all inline-flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+            title="Export interactive offline HTML backup of all orders"
+          >
+            <FileText className="w-4 h-4 text-cyan-400" />
+            <span>Export HTML Backup ({filtered.length})</span>
+          </button>
           <button
             type="button"
             onClick={handleExportOrdersCsv}
