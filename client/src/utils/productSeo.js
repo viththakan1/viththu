@@ -176,7 +176,9 @@ export const buildProductMetaDescription = (product = {}) => {
   // 3. If still > 160, trim name cleanly at word boundary
   if (withoutSizes.length > 160) {
     const budget = 160 - (`Buy authentic  in Sri Lanka at Rs. ${formattedPrice}. ${fullClosing}`.length);
-    const trimmedName = trimToWordBoundary(cleanName, Math.max(20, budget));
+    const trimmedName = trimToWordBoundary(cleanName, Math.max(20, budget))
+      .replace(/\s+(?:with|and|for|of|in|to|&|-)+$/i, '')
+      .trim();
     return buildCandidate(trimmedName, '', fullClosing);
   }
 

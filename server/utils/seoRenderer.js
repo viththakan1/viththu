@@ -1142,11 +1142,11 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             ${productCardsHtml}
           </div>
         </section>
-        ${renderFaqSectionHtml(normalizeFaqs(brand.faqs))}
+        ${renderFaqSectionHtml(normalizeFaqs(brand?.faqs))}
       </main>
     `;
 
-    const brandFaqs = normalizeFaqs(brand.faqs);
+    const brandFaqs = normalizeFaqs(brand?.faqs);
     const brandFaqJsonLd = buildFaqJsonLd(brandFaqs);
     const brandSchemaOut = brandFaqJsonLd
       ? (Array.isArray(schemaOrg) ? [...schemaOrg, brandFaqJsonLd] : [schemaOrg, brandFaqJsonLd])
@@ -1353,14 +1353,14 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             ${productCardsHtml}
           </div>
         </section>
-        ${renderFaqSectionHtml(normalizeFaqs(brand.faqs))}
+        ${renderFaqSectionHtml(normalizeFaqs(category?.faqs))}
       </main>
     `;
 
-    const brandFaqs = normalizeFaqs(brand.faqs);
-    const brandFaqJsonLd = buildFaqJsonLd(brandFaqs);
-    const brandSchemaOut = brandFaqJsonLd
-      ? (Array.isArray(schemaOrg) ? [...schemaOrg, brandFaqJsonLd] : [schemaOrg, brandFaqJsonLd])
+    const categoryFaqs = normalizeFaqs(category?.faqs);
+    const categoryFaqJsonLd = buildFaqJsonLd(categoryFaqs);
+    const brandSchemaOut = categoryFaqJsonLd
+      ? (Array.isArray(schemaOrg) ? [...schemaOrg, categoryFaqJsonLd] : [schemaOrg, categoryFaqJsonLd])
       : schemaOrg;
 
     const initialDataPayload = {
@@ -1515,15 +1515,8 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             ${cards}
           </div>
         </section>
-        ${renderFaqSectionHtml(normalizeFaqs(brand.faqs))}
       </main>
     `;
-
-    const brandFaqs = normalizeFaqs(brand.faqs);
-    const brandFaqJsonLd = buildFaqJsonLd(brandFaqs);
-    const brandSchemaOut = brandFaqJsonLd
-      ? (Array.isArray(schemaOrg) ? [...schemaOrg, brandFaqJsonLd] : [schemaOrg, brandFaqJsonLd])
-      : schemaOrg;
 
     let html = replaceHeadSeo(baseHtml, {
       title,
@@ -1533,7 +1526,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       imageWidth: '1000',
       imageHeight: '1000',
       type: 'website',
-      schemaOrg: brandSchemaOut,
+      schemaOrg,
       initialData: {
         type: 'shop',
         products: activeProducts.slice(0, 60)
