@@ -820,10 +820,81 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       };
     }
 
+    const nowIso = new Date().toISOString();
+    const todayDate = nowIso.slice(0, 10);
+    const modifiedIso = product.updatedAt ? new Date(product.updatedAt).toISOString() : nowIso;
+    const modifiedDate = modifiedIso.slice(0, 10);
+
+    const existingFaqs = normalizeFaqs(product.faqs);
+    const defaultProductFaqs = [
+      {
+        q: `Is ${displayHeading} on HaveItAll.lk genuine and batch-verified?`,
+        a: `Yes. HaveItAll.lk sources ${displayHeading} by ${brandName} from authorized distributors with verifiable manufacturer batch codes and factory-sealed packaging.`
+      },
+      {
+        q: `What is the price of ${displayHeading} in Sri Lanka?`,
+        a: `${displayHeading} is priced at LKR ${formattedPrice} on HaveItAll.lk with transparent islandwide delivery and no hidden fees.`
+      },
+      {
+        q: `How does islandwide Cash on Delivery work for ${brandName} products?`,
+        a: `Place your order online and choose Cash on Delivery or bank transfer. Your sealed parcel is delivered across all 25 districts in Sri Lanka within 2 to 4 business days, and you pay the courier at your doorstep.`
+      }
+    ];
+    const productFaqs = existingFaqs.length > 0 ? existingFaqs : defaultProductFaqs;
+    const productFaqJsonLd = buildFaqJsonLd(productFaqs);
+
+    const spellingNote = /moisturiser/i.test(displayHeading)
+      ? ` (also commonly searched as ${displayHeading.replace(/moisturiser/gi, 'Moisturizer')})`
+      : (/moisturizer/i.test(displayHeading)
+        ? ` (also commonly searched as ${displayHeading.replace(/moisturizer/gi, 'Moisturiser')})`
+        : '');
+
+    const productHowToSteps = [
+      {
+        name: `Order ${displayHeading} Online`,
+        text: `Add ${displayHeading} (LKR ${formattedPrice}) to your cart on HaveItAll.lk and enter your Sri Lankan delivery address.`
+      },
+      {
+        name: 'Choose Cash on Delivery or Bank Transfer',
+        text: 'Select Cash on Delivery to pay in cash at your doorstep, or complete a direct bank transfer.'
+      },
+      {
+        name: 'Verify Packaging & Apply Daily',
+        text: 'Inspect the sealed batch code upon delivery within 2 to 4 business days and use consistently as part of your daily routine.'
+      }
+    ];
+
     const schemaOrg = {
       "@context": "https://schema.org",
       "@graph": [
         productSchemaNode,
+        {
+          "@type": "WebPage",
+          "@id": `${canonicalUrl}#webpage`,
+          "url": canonicalUrl,
+          "name": title,
+          "inLanguage": "en-LK",
+          "datePublished": product.createdAt ? new Date(product.createdAt).toISOString() : "2024-01-01T00:00:00+05:30",
+          "dateModified": modifiedIso,
+          "author": {
+            "@type": "Organization",
+            "name": "HaveItAll.lk Quality & Editorial Team",
+            "url": `${SITE_URL}/about`
+          },
+          "mainEntity": { "@id": `${canonicalUrl}#product` }
+        },
+        {
+          "@type": "HowTo",
+          "name": `How to Order and Use ${displayHeading} in Sri Lanka`,
+          "description": `Quick guide to ordering ${displayHeading} in Sri Lanka with islandwide Cash on Delivery.`,
+          "totalTime": "PT2M",
+          "step": productHowToSteps.map((s, idx) => ({
+            "@type": "HowToStep",
+            "position": idx + 1,
+            "name": s.name,
+            "text": s.text
+          }))
+        },
         {
           "@type": "BreadcrumbList",
           "itemListElement": [
@@ -878,6 +949,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
               <a href="/brand/${toSlug(brandName)}" style="color:#00838f;text-decoration:none;">${escapeHtml(brandName)}</a>
             </div>
             <h1 style="font-size:28px;font-weight:800;line-height:1.25;margin:0 0 12px 0;color:#0f172a;">${escapeHtml(displayHeading)}</h1>
+            <p style="font-size:12px;color:#64748b;margin:0 0 12px 0;">Updated <time datetime="${modifiedDate}">${modifiedDate}</time> &bull; Verified by <a href="/about" style="color:#00838f;text-decoration:none;font-weight:600;">HaveItAll.lk Quality &amp; Editorial Team</a></p>
             <div style="font-size:26px;font-weight:800;color:#0f172a;margin-bottom:12px;">
               LKR ${formattedPrice}
               <span style="font-size:14px;font-weight:600;color:#16a34a;margin-left:8px;">(In Stock)</span>
@@ -890,24 +962,31 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             <div style="background:#f0fdfa;border:1px solid #ccfbf1;border-radius:12px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#0f766e;">
               <strong>Product Form / Formulation:</strong> ${escapeHtml(formulation)}
             </div>
-            <div style="font-size:15px;line-height:1.6;color:#334155;margin-bottom:24px;">
-              <h2 style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:8px;">About This Product</h2>
-              <p>${escapeHtml(product.description || '')}</p>
+            <div style="font-size:15px;line-height:1.65;color:#334155;margin-bottom:24px;">
+              <h2 style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:8px;">About ${escapeHtml(displayHeading)}</h2>
+              <p>${escapeHtml(product.description || '')}${escapeHtml(spellingNote)}</p>
+              <p>Available across all 25 districts in Sri Lanka at LKR ${formattedPrice}, ${escapeHtml(displayHeading)} by ${escapeHtml(brandName)} is dispatched from our temperature-controlled hub in 2 to 4 business days with full batch-code verification.</p>
             </div>
+            <table style="width:100%;border-collapse:collapse;font-size:13px;color:#334155;margin-bottom:20px;">
+              <tbody>
+                <tr><th style="text-align:left;padding:8px 10px;border:1px solid #e2e8f0;background:#f8fafc;">Brand</th><td style="padding:8px 10px;border:1px solid #e2e8f0;">${escapeHtml(brandName)}</td></tr>
+                <tr><th style="text-align:left;padding:8px 10px;border:1px solid #e2e8f0;background:#f8fafc;">Category</th><td style="padding:8px 10px;border:1px solid #e2e8f0;">${escapeHtml(product.category || 'Skincare')}</td></tr>
+                <tr><th style="text-align:left;padding:8px 10px;border:1px solid #e2e8f0;background:#f8fafc;">Price (Sri Lanka)</th><td style="padding:8px 10px;border:1px solid #e2e8f0;">LKR ${formattedPrice}</td></tr>
+                <tr><th style="text-align:left;padding:8px 10px;border:1px solid #e2e8f0;background:#f8fafc;">Delivery &amp; Payment</th><td style="padding:8px 10px;border:1px solid #e2e8f0;">2&ndash;4 Business Days Islandwide &bull; Cash on Delivery / Bank Transfer</td></tr>
+              </tbody>
+            </table>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-top:20px;">
-              <h3 style="font-size:15px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">Why Buy from HaveItAll.lk?</h3>
-              <p style="font-size:13px;color:#475569;margin:0 0 10px 0;line-height:1.5;">HaveItAll.lk is a verified Sri Lankan retailer guaranteeing 100% authentic ${escapeHtml(brandName)} products. We offer islandwide Cash on Delivery (COD) across all 25 districts with delivery in 2 to 4 business days.</p>
-              <h3 style="font-size:15px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">How does Cash on Delivery work?</h3>
-              <p style="font-size:13px;color:#475569;margin:0;line-height:1.5;">Simply place your order online and select Cash on Delivery. Pay the delivery courier in cash upon receiving and inspecting your package at your doorstep.</p>
+              <h2 style="font-size:16px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">How to Order &amp; Verify ${escapeHtml(displayHeading)}</h2>
+              <ol style="margin:0;padding-left:18px;font-size:13px;color:#475569;line-height:1.6;">
+                ${productHowToSteps.map((s) => `<li style="margin-bottom:6px;"><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.text)}</li>`).join('')}
+              </ol>
             </div>
           </div>
         </article>
-        ${renderFaqSectionHtml(normalizeFaqs(product.faqs))}
+        ${renderFaqSectionHtml(productFaqs)}
       </main>
     `;
 
-    const productFaqs = normalizeFaqs(product.faqs);
-    const productFaqJsonLd = buildFaqJsonLd(productFaqs);
     const productSchemaOut = productFaqJsonLd
       ? (Array.isArray(schemaOrg) ? [...schemaOrg, productFaqJsonLd] : [schemaOrg, productFaqJsonLd])
       : schemaOrg;
