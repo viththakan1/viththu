@@ -28,10 +28,27 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // Serve /images/ from Cloudflare Worker Assets if present, otherwise fall back to BACKEND_ORIGIN (newly uploaded WebPs on Render)
+    if (path.startsWith('/images/')) {
+      const assetRes = await env.ASSETS.fetch(request);
+      const ct = (assetRes.headers.get('content-type') || '').toLowerCase();
+      if (assetRes.ok && !ct.includes('text/html')) {
+        return assetRes;
+      }
+      if (env.BACKEND_ORIGIN) {
+        const targetUrl = `${env.BACKEND_ORIGIN.replace(/\/+$/, '')}${path}${url.search}`;
+        return fetch(new Request(targetUrl, {
+          method: request.method,
+          headers: request.headers,
+          redirect: 'manual'
+        }));
+      }
+      return assetRes;
+    }
+
     // Serve static files directly from Cloudflare Worker Assets
     if (
       path.startsWith('/assets/') ||
-      path.startsWith('/images/') ||
       path === '/haveitall-logo.webp' ||
       path === '/favicon.ico' ||
       path === '/manifest.json' ||
