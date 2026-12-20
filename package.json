@@ -4,14 +4,14 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -n \"client,server\" -c \"cyan,magenta\" \"vite --host --port 5173\" \"node --watch server/server.js\"",
-    "dev:client": "vite --host --port 5173",
-    "dev:all": "concurrently -n \"client,server\" -c \"cyan,magenta\" \"vite --host --port 5173\" \"node --watch server/server.js\"",
-    "server": "node --watch server/server.js",
-    "seed": "node server/seed.js",
-    "build": "vite build",
-    "start": "node server/server.js",
-    "preview": "vite preview"
+    "dev": "concurrently -n \"client,server\" -c \"cyan,magenta\" \"npm run dev --prefix client\" \"npm run dev --prefix server\"",
+    "dev:client": "npm run dev --prefix client",
+    "dev:all": "concurrently -n \"client,server\" -c \"cyan,magenta\" \"npm run dev --prefix client\" \"npm run dev --prefix server\"",
+    "server": "npm run dev --prefix server",
+    "seed": "npm run seed --prefix server",
+    "build": "npm run build --prefix client",
+    "start": "node server/index.js",
+    "preview": "npm run preview --prefix client"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.5",

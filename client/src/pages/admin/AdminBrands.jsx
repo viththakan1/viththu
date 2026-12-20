@@ -146,9 +146,9 @@ export const AdminBrands = () => {
       try {
         showToast('Processing brand logo...');
         const optimized = await processImageFor4K(file, {
-          maxDimension: 1200,
-          quality: 0.92,
-          maxFileSizeMB: 25
+          folder: 'brands',
+          slug: formData?.name ? `${formData.name}-logo` : 'brand-logo',
+          maxFileSizeMB: 10
         });
         setFormData(prev => ({ ...prev, logo: optimized }));
         showToast('Brand logo uploaded and optimized!');
@@ -166,9 +166,9 @@ export const AdminBrands = () => {
       try {
         showToast('Processing 4K banner...');
         const optimized = await processImageFor4K(file, {
-          maxDimension: 3840,
-          quality: 0.90,
-          maxFileSizeMB: 50
+          folder: 'brands',
+          slug: formData?.name ? `${formData.name}-banner` : 'brand-banner',
+          maxFileSizeMB: 10
         });
         setFormData(prev => ({ ...prev, banner: optimized }));
         showToast('Brand 4K banner uploaded and optimized!');

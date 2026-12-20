@@ -30,6 +30,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), inlineCssPlugin()],
     build: {
+      assetsInlineLimit: 0,
       target: 'es2020',
       sourcemap: false,
       rollupOptions: {

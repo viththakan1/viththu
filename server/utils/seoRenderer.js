@@ -12,8 +12,8 @@ import {
   buildBrandMetaDescription,
   buildBrandHeading,
   buildBrandIntroCopy
-} from '../../src/utils/productSeo.js';
-import { INITIAL_PRODUCTS, INITIAL_BRANDS, INITIAL_CATEGORIES } from '../../src/data/initialData.js';
+} from '../../client/src/utils/productSeo.js';
+import { INITIAL_PRODUCTS, INITIAL_BRANDS, INITIAL_CATEGORIES } from '../../client/src/data/initialData.js';
 
 const SITE_URL = 'https://haveitall.lk';
 

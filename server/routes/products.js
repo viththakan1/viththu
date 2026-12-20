@@ -2,12 +2,12 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { Product, generateUniqueProductSlug } from '../models/Product.js';
 import { Brand } from '../models/Brand.js';
-import { searchCatalog } from '../../src/utils/searchHelpers.js';
+import { searchCatalog } from '../../client/src/utils/searchHelpers.js';
 import { invalidateProductFeedCache } from '../services/openaiProductFeed.js';
 import { toSlug, createSlug } from '../utils/slug.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 import { escapeRegex } from '../utils/sanitize.js';
-import { INITIAL_PRODUCTS } from '../../src/data/initialData.js';
+import { INITIAL_PRODUCTS } from '../../client/src/data/initialData.js';
 
 const router = express.Router();
 
@@ -176,10 +176,21 @@ const versionImageUrl = (url, timestamp = Date.now()) => {
   }
 };
 
+const isBase64Image = (val) => typeof val === 'string' && val.trim().toLowerCase().startsWith('data:image/');
+const hasBase64ProductImage = (data = {}) => {
+  if (isBase64Image(data.image)) return true;
+  if (Array.isArray(data.images) && data.images.some(isBase64Image)) return true;
+  if (Array.isArray(data.colorVariants) && data.colorVariants.some((v) => isBase64Image(v?.image))) return true;
+  return false;
+};
+
 // CREATE / UPSERT single product (Admin & Vendor only)
 router.post('/', authenticate, requireRole('admin', 'superadmin', 'vendor'), async (req, res) => {
   try {
     const data = { ...req.body };
+    if (hasBase64ProductImage(data)) {
+      return res.status(400).json({ error: 'Base64 data:image/ URIs are not allowed. Please upload WebP images via /api/uploads.' });
+    }
     const isVendor = String(req.user?.role || '').toLowerCase() === 'vendor';
     if (isVendor) {
       data.vendorId = req.user.id;
@@ -290,6 +301,9 @@ router.post('/bulk', authenticate, requireRole('admin', 'superadmin'), async (re
 router.put('/:id', authenticate, requireRole('admin', 'superadmin', 'vendor'), async (req, res) => {
   try {
     const data = { ...req.body };
+    if (hasBase64ProductImage(data)) {
+      return res.status(400).json({ error: 'Base64 data:image/ URIs are not allowed. Please upload WebP images via /api/uploads.' });
+    }
     delete data._id;
 
     const titleOrName = data.name || data.title;

@@ -86,10 +86,16 @@ router.get('/:brandSlug', async (req, res) => {
   }
 });
 
+const isBase64Image = (val) => typeof val === 'string' && val.trim().toLowerCase().startsWith('data:image/');
+const hasBase64BrandImage = (data = {}) => isBase64Image(data.logo) || isBase64Image(data.banner);
+
 // CREATE / UPSERT brand (Admin only)
 router.post('/', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
     const data = { ...req.body };
+    if (hasBase64BrandImage(data)) {
+      return res.status(400).json({ error: 'Base64 data:image/ URIs are not allowed for brand logo or banner. Please upload via /api/uploads.' });
+    }
     if (!data.id) data.id = `brand-${Date.now()}`;
     if (data.name) {
       if (data.name.toLowerCase() === 'chicnutrix') data.name = 'Chicnutrix';
@@ -150,6 +156,9 @@ router.post('/bulk', authenticate, requireRole('admin', 'superadmin'), async (re
 router.put('/:id', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
     const data = { ...req.body };
+    if (hasBase64BrandImage(data)) {
+      return res.status(400).json({ error: 'Base64 data:image/ URIs are not allowed for brand logo or banner. Please upload via /api/uploads.' });
+    }
     delete data._id;
 
     const idQuery = mongoose.Types.ObjectId.isValid(req.params.id)

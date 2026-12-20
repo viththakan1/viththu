@@ -247,178 +247,70 @@ export const getBannerSrcSet = (url) => {
  *   dropping raw file bloat by 95% while keeping 100% 4K pixel fidelity.
  * - Fallbacks safely to high-grade JPEG (0.92) if WebP is unsupported.
  *
+/**
+ * Upload an image file to the backend `/api/uploads` endpoint (converted to WebP with SEO slug filename).
+ *
  * @param {File|Blob} file - The raw uploaded image file
  * @param {Object} [options]
- * @param {number} [options.maxDimension=3840] - Max width or height (3840px for 4K UHD)
- * @param {number} [options.quality=0.92] - WebP/JPEG quality (0 to 1)
- * @param {number} [options.maxFileSizeMB=50] - Max allowed raw upload size in MB
- * @returns {Promise<string>} Clean base64 data URL
+ * @param {string} [options.folder='products'] - Destination folder ('products' | 'brands' | 'banners' | 'categories')
+ * @param {string} [options.slug=''] - SEO slug base for filename
+ * @param {number} [options.maxFileSizeMB=10] - Max allowed raw upload size in MB
+ * @returns {Promise<string>} Clean WebP image URL (/images/...)
  */
-export const processImageFor4K = (file, options = {}) => {
-  return new Promise((resolve, reject) => {
-    if (!file) {
-      return reject(new Error('No image file selected.'));
-    }
+export const uploadImageToServer = async (file, options = {}) => {
+  if (!file) {
+    throw new Error('No image file selected.');
+  }
 
-    const {
-      maxDimension = 2560,
-      quality = 0.90,
-      maxFileSizeMB = 50
-    } = options;
+  const {
+    folder = 'products',
+    slug = '',
+    maxFileSizeMB = 10
+  } = options;
 
-    if (file.size > maxFileSizeMB * 1024 * 1024) {
-      return reject(new Error(`File size is too large (max ${maxFileSizeMB}MB).`));
-    }
+  if (file.size > maxFileSizeMB * 1024 * 1024) {
+    throw new Error(`File size is too large (max ${maxFileSizeMB}MB).`);
+  }
 
-    const isImageByMime = file.type && file.type.startsWith('image/');
-    const isImageByExt = /\.(jpe?g|png|webp|avif|gif|bmp|tiff)$/i.test(file.name || '');
-    if (file.type && !isImageByMime && !isImageByExt) {
-      return reject(new Error('Selected file is not a supported image format.'));
-    }
+  const isImageByMime = file.type && file.type.startsWith('image/');
+  const isImageByExt = /\.(jpe?g|png|webp|avif|gif|bmp|tiff)$/i.test(file.name || '');
+  if (file.type && !isImageByMime && !isImageByExt) {
+    throw new Error('Selected file is not a supported image format.');
+  }
 
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
+  const rawApiUrl = (import.meta.env?.VITE_API_URL || '').replace(/\/+$/, '');
+  const token =
+    (typeof window !== 'undefined' &&
+      (localStorage.getItem('admin_token') ||
+        localStorage.getItem('vendor_token') ||
+        localStorage.getItem('auth_token'))) ||
+    '';
 
-    img.onload = () => {
-      try {
-        URL.revokeObjectURL(objectUrl);
+  const formData = new FormData();
+  formData.append('folder', folder);
+  if (slug) formData.append('slug', slug);
+  formData.append('image', file, file.name || `${slug || 'image'}.webp`);
 
-        let width = img.naturalWidth || img.width;
-        let height = img.naturalHeight || img.height;
-
-        // If the original image exceeds 4K maxDimension, scale proportionally
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-
-        const ctx = canvas.getContext('2d', { alpha: true });
-        if (!ctx) {
-          // If 2D context fails, fallback to direct reader
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error('Unable to create canvas context.'));
-          reader.readAsDataURL(file);
-          return;
-        }
-
-        // Enable ultra-high smoothing for retina & 4K displays
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-
-        // Draw image onto canvas
-        ctx.drawImage(img, 0, 0, width, height);
-
-        // Export as WebP for next-gen compression
-        let resultUrl = '';
-        try {
-          resultUrl = canvas.toDataURL('image/webp', quality);
-        } catch {
-          resultUrl = '';
-        }
-
-        // Fallback to JPEG if WebP isn't supported or returned empty
-        if (!resultUrl || !resultUrl.startsWith('data:image/webp') || resultUrl === 'data:,' || resultUrl.length < 100) {
-          try {
-            resultUrl = canvas.toDataURL('image/jpeg', quality);
-          } catch {
-            resultUrl = '';
-          }
-        }
-
-        // If canvas memory limit exceeded, scale down to 1920px JPEG
-        if (!resultUrl || resultUrl === 'data:,' || resultUrl.length < 100) {
-          const fallbackCanvas = document.createElement('canvas');
-          const maxDim = 1920;
-          let fWidth = width;
-          let fHeight = height;
-          if (fWidth > maxDim || fHeight > maxDim) {
-            if (fWidth > fHeight) {
-              fHeight = Math.round((fHeight * maxDim) / fWidth);
-              fWidth = maxDim;
-            } else {
-              fWidth = Math.round((fWidth * maxDim) / fHeight);
-              fHeight = maxDim;
-            }
-          }
-          fallbackCanvas.width = fWidth;
-          fallbackCanvas.height = fHeight;
-          const fCtx = fallbackCanvas.getContext('2d');
-          if (fCtx) {
-            fCtx.drawImage(img, 0, 0, fWidth, fHeight);
-            resultUrl = fallbackCanvas.toDataURL('image/jpeg', 0.85);
-          }
-        }
-
-        // Ensure base64 string does not exceed ~900KB to prevent 413 Payload Too Large on Vercel
-        if (resultUrl && resultUrl.length > 1200000) {
-          try {
-            const compCanvas = document.createElement('canvas');
-            const compDim = 1200;
-            let cWidth = width;
-            let cHeight = height;
-            if (cWidth > compDim || cHeight > compDim) {
-              if (cWidth > cHeight) {
-                cHeight = Math.round((cHeight * compDim) / cWidth);
-                cWidth = compDim;
-              } else {
-                cWidth = Math.round((cWidth * compDim) / cHeight);
-                cHeight = compDim;
-              }
-            }
-            compCanvas.width = cWidth;
-            compCanvas.height = cHeight;
-            const compCtx = compCanvas.getContext('2d');
-            if (compCtx) {
-              compCtx.imageSmoothingEnabled = true;
-              compCtx.imageSmoothingQuality = 'high';
-              compCtx.drawImage(img, 0, 0, cWidth, cHeight);
-              const compUrl = compCanvas.toDataURL('image/webp', 0.80);
-              if (compUrl && compUrl.startsWith('data:image/webp')) {
-                resultUrl = compUrl;
-              }
-            }
-          } catch {}
-        }
-
-        if (!resultUrl || resultUrl === 'data:,' || resultUrl.length < 100) {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error('Failed to process image file.'));
-          reader.readAsDataURL(file);
-          return;
-        }
-
-        resolve(resultUrl);
-      } catch {
-        // Safe fallback
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('Failed to process image file.'));
-        reader.readAsDataURL(file);
-      }
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      // Fallback directly to file reader
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('Failed to decode image file.'));
-      reader.readAsDataURL(file);
-    };
-
-    img.src = objectUrl;
+  const res = await fetch(`${rawApiUrl}/api/uploads`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData
   });
+
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Image upload failed (${res.status})`);
+  }
+
+  const data = await res.json();
+  if (!data?.url) {
+    throw new Error('Upload server did not return an image URL.');
+  }
+  return data.url;
+};
+
+export const processImageFor4K = async (file, options = {}) => {
+  return uploadImageToServer(file, options);
 };
 
 /**

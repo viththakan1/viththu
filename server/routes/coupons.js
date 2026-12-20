@@ -4,7 +4,7 @@ import { connectDB } from '../config/db.js';
 import { Coupon } from '../models/Coupon.js';
 import { authenticate, requireRole } from '../utils/auth.js';
 import { trackLimiter } from '../utils/rateLimiter.js';
-import { normalizeCouponCode, evaluateCouponForCart } from '../../src/utils/couponHelpers.js';
+import { normalizeCouponCode, evaluateCouponForCart } from '../../client/src/utils/couponHelpers.js';
 
 const router = express.Router();
 

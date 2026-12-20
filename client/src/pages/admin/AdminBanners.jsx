@@ -139,22 +139,11 @@ export const AdminBanners = () => {
     setIsUploadingImage(true);
     try {
       showToast('Processing 4K scroll image...');
-      let optimized;
-      try {
-        optimized = await processImageFor4K(file, {
-          maxDimension: 2560,
-          quality: 0.90,
-          maxFileSizeMB: 50
-        });
-      } catch (procErr) {
-        console.warn('Canvas optimization fallback to direct FileReader:', procErr);
-        optimized = await new Promise((res, rej) => {
-          const reader = new FileReader();
-          reader.onload = () => res(reader.result);
-          reader.onerror = () => rej(new Error('Could not read image file.'));
-          reader.readAsDataURL(file);
-        });
-      }
+      const optimized = await processImageFor4K(file, {
+        folder: 'banners',
+        slug: formData?.title || file.name,
+        maxFileSizeMB: 10
+      });
 
       setFormData(prev => ({ ...prev, image: optimized }));
       showToast('4K scroll image loaded successfully!');
@@ -385,21 +374,11 @@ export const AdminBanners = () => {
       const title = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
 
       try {
-        let optimized;
-        try {
-          optimized = await processImageFor4K(file, {
-            maxDimension: 2560,
-            quality: 0.88,
-            maxFileSizeMB: 50
-          });
-        } catch {
-          optimized = await new Promise((res, rej) => {
-            const reader = new FileReader();
-            reader.onload = () => res(reader.result);
-            reader.onerror = () => rej(new Error('Read error'));
-            reader.readAsDataURL(file);
-          });
-        }
+        const optimized = await processImageFor4K(file, {
+          folder: 'banners',
+          slug: title || file.name,
+          maxFileSizeMB: 10
+        });
 
         newItems.push({
           id: `banner-${Date.now()}-${i}`,

@@ -710,9 +710,9 @@ export const AdminProducts = () => {
 
     try {
       const processedImages = await processImagesFor4K(files, {
-        maxDimension: 1600,
-        quality: 0.85,
-        maxFileSizeMB: 25
+        folder: 'products',
+        slug: formData?.name || '',
+        maxFileSizeMB: 10
       });
 
       if (processedImages.length > 0) {

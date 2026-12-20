@@ -41,6 +41,7 @@ import couponsRouter from './routes/coupons.js';
 import preOrdersRouter from './routes/preOrders.js';
 import courierRouter from './routes/courier.js';
 import imageProxyRouter from './routes/imageProxy.js';
+import uploadsRouter from './routes/uploads.js';
 import { backfillProductSlugs } from './utils/backfillSlugs.js';
 import { optionalAuth } from './utils/auth.js';
 import { sanitizeInputs } from './utils/sanitize.js';
@@ -62,6 +63,7 @@ connectDB().then(() => {
 const ALLOWED_ORIGINS = [
   'https://haveitall.lk',
   'https://www.haveitall.lk',
+  'http://localhost:5173',
   'https://fdedomestic.com',
   'https://www.fdedomestic.com'
 ];
@@ -219,6 +221,7 @@ app.use('/api/coupons', couponsRouter);
 app.use('/api/pre-orders', preOrdersRouter);
 app.use(['/api/courier', '/courier', '/api/fardar', '/fardar'], courierRouter);
 app.use(['/api/image-proxy', '/image-proxy'], imageProxyRouter);
+app.use('/api/uploads', uploadsRouter);
 
 // Robots.txt
 app.get(['/robots.txt', '/api/robots.txt'], (req, res) => {
@@ -260,9 +263,10 @@ app.get('/products-feed.csv', async (req, res) => {
   }
 });
 
-// Serve frontend production build if available
-const distPath = path.join(__dirname, '../dist');
-app.use(express.static(distPath));
+// Serve frontend production build if available (index: false so / hits SSR handler first)
+const distPath = path.join(__dirname, '../client/dist');
+app.use(express.static(distPath, { index: false }));
+app.use('/images', express.static(path.join(__dirname, '../client/public/images')));
 
 app.use(async (req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/api')) {
@@ -271,7 +275,7 @@ app.use(async (req, res, next) => {
 
   const indexPath = fs.existsSync(path.join(distPath, 'index.html'))
     ? path.join(distPath, 'index.html')
-    : path.join(__dirname, '../index.html');
+    : path.join(__dirname, '../client/index.html');
 
   if (req.path.startsWith('/brands/')) {
     const slug = req.path.slice('/brands/'.length).replace(/\/+$/, '');

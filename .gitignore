@@ -1,11 +1,13 @@
 # Dependencies
 node_modules/
+client/node_modules/
 server/node_modules/
 .pnp
 .pnp.js
 
 # Production build
 dist/
+client/dist/
 build/
 
 # Environment variables & secrets
@@ -15,6 +17,8 @@ build/
 .env.test.local
 .env.production.local
 server/.env
+client/.env
+.agent/
 
 # Logs
 npm-debug.log*
