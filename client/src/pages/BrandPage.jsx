@@ -581,57 +581,37 @@ export const BrandPage = () => {
             </p>
           </div>
 
-          {/* Interactive Semantic Q&A Accordion */}
+          {/* Semantic Q&A List (All Open) */}
           <div className="max-w-3xl mx-auto space-y-3.5">
-            {brandFaqs.map((faq, index) => {
-              const isOpen = openFaq === index;
-              return (
-                <div
-                  key={index}
-                  itemScope
-                  itemProp="mainEntity"
-                  itemType="https://schema.org/Question"
-                  className={`border rounded-2xl overflow-hidden transition-all duration-200 ${
-                    isOpen
-                      ? 'border-cyan-300 bg-cyan-50/20 shadow-xs'
-                      : 'border-slate-200/80 bg-slate-50/40 hover:bg-slate-50/80'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : index)}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-semibold text-xs sm:text-sm text-slate-800 hover:text-cyan-700 transition-colors cursor-pointer"
-                  >
-                    <span className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-cyan-100 text-cyan-800 text-xs font-bold flex items-center justify-center shrink-0">
-                        Q
-                      </span>
-                      <span itemProp="name" className="text-slate-900 font-bold">
-                        {faq.q}
-                      </span>
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-cyan-600' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {isOpen && (
-                    <div
-                      itemScope
-                      itemProp="acceptedAnswer"
-                      itemType="https://schema.org/Answer"
-                      className="px-5 pb-4 pt-1 text-xs sm:text-sm text-slate-700 leading-relaxed border-t border-slate-100 bg-white"
-                    >
-                      <p itemProp="text" className="pl-9 text-slate-700">
-                        {faq.a}
-                      </p>
-                    </div>
-                  )}
+            {brandFaqs.map((faq, index) => (
+              <div
+                key={index}
+                itemScope
+                itemProp="mainEntity"
+                itemType="https://schema.org/Question"
+                className="border border-cyan-200/80 bg-white rounded-2xl overflow-hidden shadow-xs"
+              >
+                <div className="w-full px-5 py-4 text-left flex items-center gap-3 font-semibold text-xs sm:text-sm text-slate-900 bg-cyan-50/30">
+                  <span className="w-6 h-6 rounded-lg bg-cyan-100 text-cyan-800 text-xs font-bold flex items-center justify-center shrink-0">
+                    Q
+                  </span>
+                  <span itemProp="name" className="text-slate-900 font-bold">
+                    {faq.q}
+                  </span>
                 </div>
-              );
-            })}
+
+                <div
+                  itemScope
+                  itemProp="acceptedAnswer"
+                  itemType="https://schema.org/Answer"
+                  className="px-5 pb-4 pt-3 text-xs sm:text-sm text-slate-700 leading-relaxed border-t border-slate-100 bg-white"
+                >
+                  <p itemProp="text" className="pl-9 text-slate-700">
+                    {faq.a}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       </main>
