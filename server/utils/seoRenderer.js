@@ -1627,17 +1627,111 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       return `<a href="/brand/${bSlug}" style="display:inline-block;padding:8px 16px;background:#f0fdfa;border:1px solid #ccfbf1;color:#0f766e;border-radius:20px;text-decoration:none;font-weight:700;font-size:13px;">${escapeHtml(b.name)}</a>`;
     }).join(' ');
 
+    const nowIso = new Date().toISOString();
+    const todayDate = nowIso.slice(0, 10);
+
+    const homeFaqs = [
+      {
+        q: 'Is HaveItAll.lk a verified skincare and supplement retailer in Sri Lanka?',
+        a: 'Yes, HaveItAll.lk is a verified Sri Lankan online retailer that stocks 100% genuine skincare, cosmetics, and health supplements sourced from official brand manufacturers and authorized distributors with a strict zero-counterfeit policy.'
+      },
+      {
+        q: 'How does islandwide Cash on Delivery work?',
+        a: 'HaveItAll.lk provides Cash on Delivery across all 25 districts in Sri Lanka. Customers place their orders online without advance payment and pay the delivery courier in cash upon receiving their sealed parcel at their doorstep.'
+      },
+      {
+        q: 'What is the delivery time for orders in Sri Lanka?',
+        a: 'Orders placed on HaveItAll.lk are dispatched from our central hub and delivered islandwide within 2 to 4 business days. Tracking updates are sent directly to your phone via SMS or WhatsApp.'
+      },
+      {
+        q: 'What payment methods are supported on HaveItAll.lk?',
+        a: 'We accept Cash on Delivery and direct bank transfer for all orders across Sri Lanka. All prices are listed in Sri Lankan Rupees (LKR) with transparent shipping rates and no hidden fees.'
+      }
+    ];
+
+    const homeHowToSteps = [
+      {
+        name: 'Select Your Skincare or Supplement',
+        text: 'Browse verified products across skincare, cosmetics, supplements, and beauty appliances, then add your chosen items to the cart.'
+      },
+      {
+        name: 'Confirm Delivery & Payment Method',
+        text: 'Enter your Sri Lankan delivery address and choose either Cash on Delivery or direct bank transfer at checkout.'
+      },
+      {
+        name: 'Inspect Batch Code & Receive Islandwide',
+        text: 'Receive your sealed parcel within 2 to 4 business days anywhere across all 25 districts and verify the manufacturer batch code on the packaging.'
+      }
+    ];
+
+    const homeSchema = [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        '@id': `${SITE_URL}/#webpage`,
+        url: `${SITE_URL}/`,
+        name: 'HaveItAll.lk | Authentic Skincare & Beauty in Sri Lanka',
+        inLanguage: 'en-LK',
+        datePublished: '2024-01-01T00:00:00+05:30',
+        dateModified: nowIso,
+        isPartOf: { '@id': `${SITE_URL}/#website` },
+        about: { '@id': `${SITE_URL}/#store` }
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: homeFaqs.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.a
+          }
+        }))
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'HowTo',
+        name: 'How to Order and Verify Genuine Skincare on HaveItAll.lk',
+        description: 'Step-by-step guide to ordering genuine global skincare, cosmetics, and supplements with islandwide Cash on Delivery in Sri Lanka.',
+        totalTime: 'PT3M',
+        step: homeHowToSteps.map((step, i) => ({
+          '@type': 'HowToStep',
+          position: i + 1,
+          name: step.name,
+          text: step.text
+        }))
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: 'Sri Lanka Skincare & Supplement Buying Guide (2026)',
+        description: 'How to choose original dermatologist-tested skincare, sunscreens, and health supplements in Sri Lanka with batch-code verification and islandwide Cash on Delivery.',
+        inLanguage: 'en-LK',
+        datePublished: '2024-01-01T00:00:00+05:30',
+        dateModified: nowIso,
+        author: {
+          '@type': 'Organization',
+          name: 'HaveItAll.lk Quality & Editorial Team',
+          url: `${SITE_URL}/about`
+        },
+        publisher: { '@id': `${SITE_URL}/#organization` },
+        mainEntityOfPage: { '@id': `${SITE_URL}/#webpage` }
+      }
+    ];
+
     const semanticContent = `
       <main class="ssr-homepage-container" style="max-width:1280px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
         <header style="background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%);border-radius:20px;padding:40px 24px;border:1px solid #ccfbf1;margin-bottom:32px;box-shadow:0 4px 16px rgba(0,131,143,0.06);text-align:center;">
           <h1 style="font-size:32px;font-weight:900;color:#0f172a;line-height:1.25;margin:0 0 16px 0;">HaveItAll.lk | 100% Authentic Skincare, Supplements & Cosmetics in Sri Lanka</h1>
-          <p style="font-size:16px;color:#475569;max-width:800px;margin:0 auto 24px auto;line-height:1.6;">Sri Lanka's trusted online beauty and wellness store. Shop 100% authentic global skincare, cosmetics, health supplements, and personal care appliances with fast islandwide Cash on Delivery (COD).</p>
+          <p style="font-size:16px;color:#475569;max-width:800px;margin:0 auto 24px auto;line-height:1.6;">Sri Lanka's trusted online beauty and wellness store. Shop genuine global skincare, cosmetics, health supplements, and personal care appliances with fast islandwide Cash on Delivery across all 25 districts.</p>
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:20px;font-size:14px;color:#00838f;font-weight:700;">
-            <span>✓ 100% Authentic Guarantee</span>
-            <span>✓ Islandwide Cash on Delivery (COD)</span>
+            <span>✓ 100% Original Guarantee</span>
+            <span>✓ Islandwide Cash on Delivery</span>
             <span>✓ 2–4 Day Islandwide Delivery</span>
-            <span>✓ Verified Global Brands</span>
+            <span>✓ Batch-Verified Global Brands</span>
           </div>
+          <p style="font-size:12px;color:#64748b;margin:16px 0 0 0;">Updated <time datetime="${todayDate}">${todayDate}</time> &bull; Curated by the <a href="/about" style="color:#00838f;text-decoration:none;font-weight:600;">HaveItAll.lk Editorial &amp; Quality Team</a></p>
         </header>
 
         <nav aria-label="Main Departments" style="margin-bottom:32px;">
@@ -1668,7 +1762,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
         <section aria-label="Featured Products" style="margin-bottom:40px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-            <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0;">Featured Authentic Products in Sri Lanka</h2>
+            <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0;">Featured Products in Sri Lanka</h2>
             <a href="/shop" style="color:#00838f;text-decoration:none;font-weight:700;font-size:14px;">View All &rarr;</a>
           </div>
           <div class="ssr-products-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:16px;">
@@ -1678,38 +1772,70 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
         <section aria-label="Featured Brands" style="margin-bottom:40px;background:white;border-radius:16px;padding:24px;border:1px solid #e2e8f0;">
           <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">Popular Verified Brands</h2>
+          <p style="font-size:14px;color:#475569;line-height:1.6;margin:0 0 14px 0;">We stock sealed imports from dermatologist-recommended global brands including <a href="https://www.cerave.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">CeraVe</a>, <a href="https://www.cosrx.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">COSRX</a>, and <a href="https://theordinary.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">The Ordinary</a>, with batch-code verification on every shipment.</p>
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
             ${brandPills}
           </div>
         </section>
 
+        <section aria-label="How to Order and Verify Products" style="background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:28px 24px;margin-bottom:32px;">
+          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">How to Order &amp; Verify Genuine Skincare on HaveItAll.lk</h2>
+          <ol style="margin:0;padding-left:20px;color:#475569;line-height:1.7;font-size:15px;">
+            ${homeHowToSteps.map((s) => `<li style="margin-bottom:10px;"><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.text)}</li>`).join('')}
+          </ol>
+        </section>
+
+        <article aria-label="Sri Lanka Skincare and Supplement Buying Guide" style="background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:28px 24px;margin-bottom:32px;">
+          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 12px 0;">Sri Lanka Skincare &amp; Supplement Buying Guide (${todayDate.slice(0, 4)})</h2>
+          <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 14px 0;">Choosing daily skincare in a tropical climate requires lightweight sunscreens, barrier-supporting cleansers, and stable active serums. Every batch stocked at HaveItAll.lk is stored in temperature-controlled conditions and inspected before dispatch.</p>
+          <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px 0;">When comparing serums or glutathione supplements, always check the manufacturer lot code and sealed cap. For example, Japanese Opitac glutathione tablets and Korean SPF 50+ sunscreens include factory batch numbers that buyers can verify upon doorstep delivery.</p>
+          <blockquote style="margin:0 0 18px 0;padding:12px 16px;background:#f8fafc;border-left:4px solid #00838f;color:#334155;font-size:14px;line-height:1.6;">
+            &ldquo;Consistent daily SPF 50+ protection paired with ceramide-rich moisturizers helps protect skin barriers in humid coastal weather.&rdquo; &mdash; HaveItAll.lk Quality &amp; Editorial Team
+          </blockquote>
+          <table style="width:100%;border-collapse:collapse;font-size:14px;color:#334155;">
+            <thead>
+              <tr style="background:#f0fdfa;text-align:left;">
+                <th style="padding:10px 12px;border:1px solid #e2e8f0;">Category</th>
+                <th style="padding:10px 12px;border:1px solid #e2e8f0;">Popular Brands</th>
+                <th style="padding:10px 12px;border:1px solid #e2e8f0;">Delivery Window</th>
+                <th style="padding:10px 12px;border:1px solid #e2e8f0;">Payment Options</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Skincare &amp; Sunscreens</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">CeraVe, COSRX, Beauty of Joseon</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">2&ndash;4 business days</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Cash on Delivery / Bank Transfer</td>
+              </tr>
+              <tr>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Health Supplements</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Chicnutrix, OZiva</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">2&ndash;4 business days</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Cash on Delivery / Bank Transfer</td>
+              </tr>
+              <tr>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Beauty Appliances</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Grooming &amp; Styling Tools</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">2&ndash;4 business days</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Cash on Delivery / Bank Transfer</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+
         <!-- GEO & AEO Citability Section (High-Value Content Blocks for Search Engines & AI Overviews) -->
         <section aria-label="Store Guarantees and Frequently Asked Questions" style="background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:32px 24px;margin-bottom:32px;">
-          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 20px 0;">Frequently Asked Questions & Authenticity Guarantees</h2>
-          
-          <div style="margin-bottom:20px;">
-            <h3 style="font-size:17px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">Is HaveItAll.lk a verified authentic retailer in Sri Lanka?</h3>
-            <p style="font-size:15px;color:#475569;line-height:1.6;margin:0;">Yes, HaveItAll.lk is a verified Sri Lankan online retailer that exclusively stocks 100% authentic skincare, cosmetics, and health supplements sourced directly from official brand manufacturers and authorized distributors. We maintain a zero-tolerance counterfeit policy.</p>
-          </div>
-
-          <div style="margin-bottom:20px;">
-            <h3 style="font-size:17px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">How does islandwide Cash on Delivery (COD) work?</h3>
-            <p style="font-size:15px;color:#475569;line-height:1.6;margin:0;">HaveItAll.lk provides Cash on Delivery across all 25 districts in Sri Lanka. Customers place their orders online without advance payment and pay the delivery courier in cash upon receiving and inspecting their package at their doorstep.</p>
-          </div>
-
-          <div style="margin-bottom:20px;">
-            <h3 style="font-size:17px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">What is the delivery time for orders in Sri Lanka?</h3>
-            <p style="font-size:15px;color:#475569;line-height:1.6;margin:0;">Orders placed on HaveItAll.lk are dispatched rapidly from our central hub and delivered islandwide within 2 to 4 business days. Delivery tracking updates are sent directly to your phone via SMS or WhatsApp.</p>
-          </div>
-
-          <div>
-            <h3 style="font-size:17px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">What payment methods are supported on HaveItAll.lk?</h3>
-            <p style="font-size:15px;color:#475569;line-height:1.6;margin:0;">We accept Cash on Delivery (COD) and direct bank transfer for all orders across Sri Lanka. All prices are listed in Sri Lankan Rupees (LKR) with no hidden fees or extra surcharges.</p>
-          </div>
+          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 20px 0;">Frequently Asked Questions &amp; Store Guarantees</h2>
+          ${homeFaqs.map((item, idx) => `
+          <div style="${idx < homeFaqs.length - 1 ? 'margin-bottom:20px;' : ''}">
+            <h3 style="font-size:17px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">${escapeHtml(item.q)}</h3>
+            <p style="font-size:15px;color:#475569;line-height:1.6;margin:0;">${escapeHtml(item.a)}</p>
+          </div>`).join('')}
         </section>
 
         <footer style="border-top:1px solid #e2e8f0;padding-top:24px;font-size:13px;color:#64748b;line-height:1.6;text-align:center;">
-          <p><strong>HaveItAll.lk Head Office:</strong> Sellathurai Veethy, Mallakam, Jaffna, Sri Lanka | <strong>Customer Care:</strong> +94 77 065 0063 | <strong>Email:</strong> buyclicks2020@gmail.com</p>
+          <p><strong>HaveItAll.lk Head Office:</strong> Sellathurai Veethy, Mallakam, Jaffna, Sri Lanka | <strong>Customer Care:</strong> +94 77 065 0063 | <strong>Email:</strong> buyclicks2020@gmail.com | <a href="/about" style="color:#00838f;text-decoration:none;">About Us</a></p>
         </footer>
       </main>
     `;
@@ -1723,6 +1849,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
     let html = replaceHeadSeo(baseHtml, {
       canonicalUrl: `${SITE_URL}/`,
+      schemaOrg: homeSchema,
       initialData: initialDataPayload
     });
     html = replaceRootContent(html, semanticContent);
@@ -1832,6 +1959,10 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, imag
     const safeSchema = JSON.stringify(schemaOrg, null, 2).replace(/</g, '\\u003c');
     const jsonLd = `\n    <!-- Dynamic Page JSON-LD -->\n    <script type="application/ld+json">\n${safeSchema}\n    </script>\n`;
     out = out.replace('</head>', `${jsonLd}</head>`);
+  }
+
+  if (!/application\/rss\+xml/i.test(out)) {
+    out = out.replace('</head>', `    <link rel="alternate" type="application/rss+xml" title="HaveItAll.lk Latest Products" href="${SITE_URL}/feed.xml" />\n  </head>`);
   }
 
   if (initialData) {

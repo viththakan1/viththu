@@ -263,6 +263,104 @@ app.get('/products-feed.csv', async (req, res) => {
   }
 });
 
+// AI Discovery Endpoints (GEO / ChatGPT / Perplexity)
+app.get('/ai/summary.json', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  return res.status(200).json({
+    name: 'HaveItAll.lk',
+    url: 'https://haveitall.lk',
+    description: 'Sri Lanka online store for 100% genuine global skincare, cosmetics, health supplements, and beauty appliances with islandwide Cash on Delivery across all 25 districts.',
+    country: 'LK',
+    currency: 'LKR',
+    paymentMethods: ['Cash on Delivery', 'Bank Transfer'],
+    deliveryTime: '2-4 business days islandwide',
+    contact: {
+      telephone: '+94770650063',
+      email: 'buyclicks2020@gmail.com'
+    }
+  });
+});
+
+app.get('/ai/faq.json', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  return res.status(200).json({
+    faqs: [
+      {
+        question: 'Is HaveItAll.lk a verified skincare and supplement retailer in Sri Lanka?',
+        answer: 'Yes, HaveItAll.lk is a verified Sri Lankan online retailer that stocks 100% genuine skincare, cosmetics, and health supplements sourced from official brand manufacturers and authorized distributors with a strict zero-counterfeit policy.'
+      },
+      {
+        question: 'How does islandwide Cash on Delivery work?',
+        answer: 'HaveItAll.lk provides Cash on Delivery across all 25 districts in Sri Lanka. Customers place their orders online without advance payment and pay the delivery courier in cash upon receiving their sealed parcel at their doorstep.'
+      },
+      {
+        question: 'What is the delivery time for orders in Sri Lanka?',
+        answer: 'Orders placed on HaveItAll.lk are dispatched from our central hub and delivered islandwide within 2 to 4 business days. Tracking updates are sent directly to your phone via SMS or WhatsApp.'
+      },
+      {
+        question: 'What payment methods are supported on HaveItAll.lk?',
+        answer: 'We accept Cash on Delivery and direct bank transfer for all orders across Sri Lanka. All prices are listed in Sri Lankan Rupees (LKR) with transparent shipping rates and no hidden fees.'
+      }
+    ]
+  });
+});
+
+app.get('/ai/service.json', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  return res.status(200).json({
+    name: 'HaveItAll.lk E-Commerce',
+    url: 'https://haveitall.lk',
+    serviceType: 'Online Skincare, Cosmetics & Health Supplements Store',
+    areaServed: 'Sri Lanka',
+    feeds: {
+      sitemap: 'https://haveitall.lk/sitemap.xml',
+      productsCsv: 'https://haveitall.lk/products-feed.csv',
+      rss: 'https://haveitall.lk/feed.xml',
+      llms: 'https://haveitall.lk/llms.txt'
+    }
+  });
+});
+
+app.get('/feed.xml', async (req, res) => {
+  try {
+    const items = await Product.find({ isDeleted: { $ne: true }, status: { $ne: 'inactive' } })
+      .sort({ updatedAt: -1 })
+      .limit(30)
+      .lean()
+      .catch(() => []);
+    const escapeXml = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const xmlItems = items.map((p) => {
+      const slug = p.slug || p._id;
+      const link = `https://haveitall.lk/product/${slug}`;
+      const pubDate = new Date(p.updatedAt || p.createdAt || Date.now()).toUTCString();
+      return `    <item>
+      <title>${escapeXml(p.name)}</title>
+      <link>${link}</link>
+      <guid isPermaLink="true">${link}</guid>
+      <pubDate>${pubDate}</pubDate>
+      <description>${escapeXml((p.description || '').slice(0, 260))}</description>
+    </item>`;
+    }).join('\n');
+    const rss = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>HaveItAll.lk | Genuine Skincare &amp; Supplements in Sri Lanka</title>
+    <link>https://haveitall.lk</link>
+    <description>Latest skincare, cosmetics, and health supplements available with islandwide Cash on Delivery in Sri Lanka.</description>
+    <language>en-lk</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+${xmlItems}
+  </channel>
+</rss>`;
+    res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    return res.status(200).send(rss);
+  } catch (err) {
+    console.error('[RSS Feed] Error:', err);
+    return res.status(500).type('text/plain').send('Failed to generate RSS feed');
+  }
+});
+
 // Serve frontend production build if available (index: false so / hits SSR handler first)
 const distPath = path.join(__dirname, '../client/dist');
 app.use(express.static(distPath, { index: false }));
