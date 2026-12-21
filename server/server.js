@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
@@ -52,6 +53,60 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 app.disable('x-powered-by');
+app.use(compression({ threshold: 1024 }));
+
+// Short-lived in-memory cache for public catalog data & index.html (invalidated on admin writes)
+const CATALOG_CACHE_TTL_MS = 60 * 1000;
+let publicCatalogCache = { data: null, expiresAt: 0, promise: null };
+let cachedIndexHtml = { path: '', content: '' };
+
+const invalidateCatalogCache = () => {
+  publicCatalogCache = { data: null, expiresAt: 0, promise: null };
+};
+
+const getPublicCatalog = async () => {
+  const now = Date.now();
+  if (publicCatalogCache.data && now < publicCatalogCache.expiresAt) {
+    return publicCatalogCache.data;
+  }
+  if (publicCatalogCache.promise) {
+    return publicCatalogCache.promise;
+  }
+  publicCatalogCache.promise = (async () => {
+    await connectDB();
+    const [products, categories, brands, banners, mainSettings, fallbackSettings, reviews] = await Promise.all([
+      Product.find().lean().catch(() => []),
+      Category.find().lean().catch(() => []),
+      Brand.find().lean().catch(() => []),
+      Banner.find().sort({ sortOrder: 1, createdAt: 1 }).lean().catch(() => []),
+      Setting.findOne({ key: 'main_settings' }).lean().catch(() => null),
+      Setting.findOne().lean().catch(() => null),
+      Review.find().lean().catch(() => [])
+    ]);
+    const slimBanners = (banners || []).map((b) => {
+      if (b && typeof b.image === 'string' && b.image.startsWith('data:image/')) {
+        const bId = encodeURIComponent(b.id || String(b._id));
+        const ver = b.updatedAt ? new Date(b.updatedAt).getTime() : 1;
+        return { ...b, image: `/api/banners/${bId}/image?v=${ver}` };
+      }
+      return b;
+    });
+    const data = {
+      products: products || [],
+      categories: categories || [],
+      brands: brands || [],
+      banners: slimBanners,
+      settings: mainSettings || fallbackSettings || null,
+      reviews: reviews || []
+    };
+    publicCatalogCache = { data, expiresAt: Date.now() + CATALOG_CACHE_TTL_MS, promise: null };
+    return data;
+  })().catch((err) => {
+    publicCatalogCache.promise = null;
+    throw err;
+  });
+  return publicCatalogCache.promise;
+};
 
 // Connect to MongoDB Atlas and trigger background slug migration
 connectDB().then(() => {
@@ -142,19 +197,11 @@ app.get('/api/health', (req, res) => {
 // Single-roundtrip Bootstrap endpoint (Sanitized public catalog data; sensitive orders/messages/vendor PII restricted to admin)
 app.get('/api/bootstrap', optionalAuth, async (req, res) => {
   try {
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    const hasAuthHeader = Boolean(req.headers.authorization || req.headers['x-access-token']);
     const isAdmin = req.user && ['admin', 'superadmin'].includes(String(req.user.role).toLowerCase());
+    res.setHeader('Vary', 'Authorization');
 
-    const [products, categories, brands, banners, mainSettings, fallbackSettings, reviews] = await Promise.all([
-      Product.find().lean().catch(() => []),
-      Category.find().lean().catch(() => []),
-      Brand.find().lean().catch(() => []),
-      Banner.find().sort({ sortOrder: 1, createdAt: 1 }).lean().catch(() => []),
-      Setting.findOne({ key: 'main_settings' }).lean().catch(() => null),
-      Setting.findOne().lean().catch(() => null),
-      Review.find().lean().catch(() => [])
-    ]);
-    const settings = mainSettings || fallbackSettings || null;
+    const { products, categories, brands, banners, settings, reviews } = await getPublicCatalog();
 
     let vendors = [];
     let dropshippers = [];
@@ -164,6 +211,7 @@ app.get('/api/bootstrap', optionalAuth, async (req, res) => {
 
     // PRIVACY & SECURITY GUARD: Only authenticated administrators can access customer orders, messages, vendors, dropshippers, and coupons
     if (isAdmin) {
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       [vendors, dropshippers, orders, messages, coupons] = await Promise.all([
         Vendor.find().select('-password').lean().catch(() => []),
         Dropshipper.find().select('-password').lean().catch(() => []),
@@ -171,15 +219,19 @@ app.get('/api/bootstrap', optionalAuth, async (req, res) => {
         Message.find().sort({ createdAt: -1, _id: -1 }).lean().catch(() => []),
         Coupon.find().sort({ createdAt: -1, _id: -1 }).lean().catch(() => [])
       ]);
+    } else if (hasAuthHeader) {
+      res.set('Cache-Control', 'private, no-store');
+    } else {
+      res.set('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
     }
 
     res.json({
-      products: products || [],
-      categories: categories || [],
-      brands: brands || [],
-      banners: banners || [],
-      settings: settings || null,
-      reviews: reviews || [],
+      products,
+      categories,
+      brands,
+      banners,
+      settings,
+      reviews,
       vendors,
       dropshippers,
       orders,
@@ -190,6 +242,16 @@ app.get('/api/bootstrap', optionalAuth, async (req, res) => {
     console.error('Bootstrap error:', err.message);
     res.status(500).json({ error: 'Failed to load initial data' });
   }
+});
+
+// Invalidate in-memory catalog cache whenever catalog/order/review mutations occur
+app.use('/api', (req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      if (res.statusCode < 400) invalidateCatalogCache();
+    });
+  }
+  next();
 });
 
 // API Routes
@@ -363,8 +425,11 @@ ${xmlItems}
 
 // Serve frontend production build if available (index: false so / hits SSR handler first)
 const distPath = path.join(__dirname, '../client/dist');
-app.use(express.static(distPath, { index: false }));
-app.use('/images', express.static(path.join(__dirname, '../client/public/images')));
+app.use('/assets', express.static(path.join(distPath, 'assets'), { maxAge: '1y', immutable: true }));
+app.use(express.static(distPath, { index: false, maxAge: '1h' }));
+app.use('/images', express.static(path.join(__dirname, '../client/public/images'), { maxAge: '7d' }));
+
+const isPrivateAppPath = (p = '') => /^\/(admin|vendor|dropshipper|account|cart|checkout|login|register|forgot-password)(\/|$)/i.test(p);
 
 app.use(async (req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/api')) {
@@ -384,14 +449,11 @@ app.use(async (req, res, next) => {
 
   if (fs.existsSync(indexPath)) {
     try {
-      await connectDB();
-      const baseHtml = fs.readFileSync(indexPath, 'utf-8');
-      const [products, brands, categories, reviews] = await Promise.all([
-        Product.find().lean().catch(() => []),
-        Brand.find().lean().catch(() => []),
-        Category.find().lean().catch(() => []),
-        Review.find().lean().catch(() => []),
-      ]);
+      if (cachedIndexHtml.path !== indexPath || !cachedIndexHtml.content) {
+        cachedIndexHtml = { path: indexPath, content: fs.readFileSync(indexPath, 'utf-8') };
+      }
+      const baseHtml = cachedIndexHtml.content;
+      const { products, brands, categories, reviews } = await getPublicCatalog();
       const result = renderSSRHtml(req.path, baseHtml, { products, brands, categories, reviews });
 
       if (result.redirect) {
@@ -402,7 +464,14 @@ app.use(async (req, res, next) => {
         return res.status(200).send(baseHtml);
       }
 
-      return res.status(result.status || 200).send(result.html);
+      const status = result.status || 200;
+      if (status === 200 && !isPrivateAppPath(req.path)) {
+        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=180, stale-while-revalidate=300');
+      } else {
+        res.setHeader('Cache-Control', 'private, no-store');
+      }
+
+      return res.status(status).send(result.html);
     } catch (err) {
       console.error('SSR render error:', err);
       return res.sendFile(indexPath);

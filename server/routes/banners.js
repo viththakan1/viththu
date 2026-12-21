@@ -15,6 +15,31 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Serve Base64 banner images as cacheable binary responses so /api/bootstrap stays lightweight
+router.get('/:id/image', async (req, res) => {
+  try {
+    const rawId = decodeURIComponent(req.params.id || '').trim();
+    const query = mongoose.Types.ObjectId.isValid(rawId)
+      ? { $or: [{ id: rawId }, { _id: rawId }] }
+      : { id: rawId };
+    const banner = await Banner.findOne(query).select('image').lean();
+    if (!banner || !banner.image) {
+      return res.status(404).end();
+    }
+    const match = String(banner.image).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+    if (!match) {
+      return res.redirect(302, banner.image);
+    }
+    const mimeType = match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
+    return res.status(200).send(buffer);
+  } catch (err) {
+    return res.status(500).end();
+  }
+});
+
 // CREATE / UPSERT banner (Admin only)
 router.post('/', authenticate, requireRole('admin', 'superadmin'), async (req, res) => {
   try {
