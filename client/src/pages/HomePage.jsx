@@ -5,6 +5,7 @@ import { ProductCard } from '../components/common/ProductCard';
 import { HeroSlider } from '../components/common/HeroSlider';
 import { getBrandPath, getCategoryPath } from '../utils/productUrl';
 import { SEO } from '../components/common/SEO';
+import { DEFAULT_HOMEPAGE_FAQ_TITLE, DEFAULT_HOMEPAGE_FAQS } from '../constants/homepageFaqs';
 import { proxyImageUrl } from '../utils/imageProxy';
 import {
   ProductGridSkeleton,
@@ -541,6 +542,31 @@ export const HomePage = () => {
         </div>
       </section>
 
+      {/* Homepage Q/A Section (Editable via Admin > SEO > Homepage Q/A) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-xs p-6 sm:p-10 space-y-6">
+          <div className="space-y-1.5">
+            <span className="text-xs uppercase font-bold tracking-widest text-cyan-700">
+              Store Guide &amp; Help
+            </span>
+            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-slate-900">
+              {settings?.homepageFaqTitle || DEFAULT_HOMEPAGE_FAQ_TITLE}
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {(Array.isArray(settings?.homepageFaqs) && settings.homepageFaqs.length > 0
+              ? settings.homepageFaqs
+              : DEFAULT_HOMEPAGE_FAQS
+            ).map((faq, idx) => (
+              <div key={idx} className="p-5 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-2">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">{faq.q}</h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{faq.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* WhatsApp Concierge Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
@@ -549,7 +575,7 @@ export const HomePage = () => {
               Looking for Product Advice or Wholesale Inquiries?
             </h3>
             <p className="text-sm text-emerald-100 max-w-xl">
-              Connect directly with our Colombo team on WhatsApp for authentic batch verification, skincare recommendations, and express dispatch.
+              Connect directly with our Sri Lanka team on WhatsApp for authentic batch verification, skincare recommendations, and express dispatch.
             </p>
           </div>
           <a

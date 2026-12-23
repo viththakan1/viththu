@@ -20,7 +20,9 @@ import {
   Truck,
   RefreshCw,
   BarChart2,
-  Ticket
+  Ticket,
+  Search,
+  HelpCircle
 } from 'lucide-react';
 
 const hasValidAdminToken = () => {
@@ -117,7 +119,15 @@ export const AdminLayout = () => {
       icon: <MessageSquare className="w-4 h-4" />,
       badge: messages.filter(m => !m.read).length
     },
-    { name: 'Settings', path: '/admin/settings', icon: <Settings className="w-4 h-4" /> }
+    { name: 'Settings', path: '/admin/settings', icon: <Settings className="w-4 h-4" /> },
+    {
+      name: 'SEO',
+      path: '/admin/seo',
+      icon: <Search className="w-4 h-4" />,
+      children: [
+        { name: 'Homepage Q/A', path: '/admin/seo/homepage-qa', icon: <HelpCircle className="w-3.5 h-3.5" /> }
+      ]
+    }
   ];
 
   const isActive = (path) => {
@@ -153,29 +163,68 @@ export const AdminLayout = () => {
 
         {/* Navigation */}
         <nav className="p-4 space-y-1.5 flex-1">
-          {navItems.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                isActive(item.path)
-                  ? 'bg-cyan-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                {item.icon}
-                <span>{item.name}</span>
-              </div>
-              {item.badge > 0 && (
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                  isActive(item.path) ? 'bg-white text-cyan-800' : 'bg-cyan-500/20 text-cyan-300'
-                }`}>
-                  {item.badge}
-                </span>
-              )}
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            if (Array.isArray(item.children) && item.children.length > 0) {
+              const parentActive = location.pathname.startsWith(item.path);
+              return (
+                <div key={item.path} className="space-y-1 pt-1">
+                  <Link
+                    to={item.children[0].path}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      parentActive
+                        ? 'bg-slate-800 text-white'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {item.icon}
+                      <span>{item.name}</span>
+                    </div>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 rotate-90" />
+                  </Link>
+                  <div className="pl-5 space-y-1">
+                    {item.children.map((sub) => (
+                      <Link
+                        key={sub.path}
+                        to={sub.path}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
+                          isActive(sub.path)
+                            ? 'bg-cyan-600 text-white shadow-md'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        {sub.icon}
+                        <span>{sub.name}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive(item.path)
+                    ? 'bg-cyan-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  {item.icon}
+                  <span>{item.name}</span>
+                </div>
+                {item.badge > 0 && (
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                    isActive(item.path) ? 'bg-white text-cyan-800' : 'bg-cyan-500/20 text-cyan-300'
+                  }`}>
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Footer Actions */}

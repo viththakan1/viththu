@@ -40,6 +40,7 @@ const AdminDropshippers = lazy(() => import('./pages/admin/AdminDropshippers').t
 const AdminBanners = lazy(() => import('./pages/admin/AdminBanners').then(m => ({ default: m.AdminBanners })));
 const AdminMessages = lazy(() => import('./pages/admin/AdminMessages').then(m => ({ default: m.AdminMessages })));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings').then(m => ({ default: m.AdminSettings })));
+const AdminSeoHomepageQa = lazy(() => import('./pages/admin/AdminSeoHomepageQa').then(m => ({ default: m.AdminSeoHomepageQa })));
 
 // Multi-Vendor Pages (Lazy-loaded)
 const VendorLogin = lazy(() => import('./pages/vendor/VendorLogin').then(m => ({ default: m.VendorLogin })));
@@ -150,6 +151,8 @@ export function App() {
             <Route path="scroll-images" element={<AdminBanners />} />
             <Route path="messages" element={<AdminMessages />} />
             <Route path="settings" element={<AdminSettings />} />
+            <Route path="seo" element={<AdminSeoHomepageQa />} />
+            <Route path="seo/homepage-qa" element={<AdminSeoHomepageQa />} />
           </Route>
 
           {/* Fallback */}

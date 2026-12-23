@@ -616,7 +616,7 @@ const buildFaqJsonLd = (faqs = []) => {
   };
 };
 
-export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], categories = [], reviews = [], banners = [] } = {}) => {
+export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], categories = [], reviews = [], banners = [], settings = null } = {}) => {
   const effectiveCatalogProducts = (Array.isArray(products) && products.length > 0)
     ? products
     : INITIAL_PRODUCTS;
@@ -1728,7 +1728,9 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const nowIso = new Date().toISOString();
     const todayDate = nowIso.slice(0, 10);
 
-    const homeFaqs = [
+    const customHomeFaqs = normalizeFaqs(settings?.homepageFaqs);
+    const homeFaqSectionTitle = String(settings?.homepageFaqTitle || '').trim() || 'Frequently Asked Questions';
+    const homeFaqs = customHomeFaqs.length > 0 ? customHomeFaqs : [
       {
         q: 'Is haveitall.lk a verified skincare and supplement retailer in Sri Lanka?',
         a: 'Yes, haveitall.lk is a verified Sri Lankan online retailer that stocks 100% genuine skincare, cosmetics, and health supplements sourced from official brand manufacturers and authorized distributors with a strict zero-counterfeit policy.'
@@ -1961,7 +1963,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
         <!-- GEO & AEO Citability Section (High-Value Content Blocks for Search Engines & AI Overviews) -->
         <section aria-label="Store Guarantees and Frequently Asked Questions" style="background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:32px 24px;margin-bottom:32px;">
-          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 20px 0;">Frequently Asked Questions &amp; Store Guarantees</h2>
+          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 20px 0;">${escapeHtml(homeFaqSectionTitle)}</h2>
           ${homeFaqs.map((item, idx) => `
           <div style="${idx < homeFaqs.length - 1 ? 'margin-bottom:20px;' : ''}">
             <h3 style="font-size:17px;font-weight:700;color:#0f172a;margin:0 0 6px 0;">${escapeHtml(item.q)}</h3>
