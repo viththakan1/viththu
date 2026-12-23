@@ -20,6 +20,12 @@ const SSR_EXACT = new Set([
   '/robots.txt',
   '/llms.txt',
   '/llms-full.txt',
+  '/.well-known/ard.json',
+  '/.well-known/ai.txt',
+  '/feed.xml',
+  '/ai/summary.json',
+  '/ai/faq.json',
+  '/ai/service.json',
   '/products-feed.csv'
 ]);
 
