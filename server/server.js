@@ -471,8 +471,8 @@ app.use(async (req, res, next) => {
         cachedIndexHtml = { path: indexPath, content: fs.readFileSync(indexPath, 'utf-8') };
       }
       const baseHtml = cachedIndexHtml.content;
-      const { products, brands, categories, reviews } = await getPublicCatalog();
-      const result = renderSSRHtml(req.path, baseHtml, { products, brands, categories, reviews });
+      const { products, brands, categories, reviews, banners } = await getPublicCatalog();
+      const result = renderSSRHtml(req.path, baseHtml, { products, brands, categories, reviews, banners });
 
       if (result.redirect) {
         return res.redirect(result.status || 301, result.redirect);

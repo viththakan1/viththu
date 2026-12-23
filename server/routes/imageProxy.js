@@ -66,9 +66,9 @@ let cachedFallbackImage = null;
 const getFallbackImage = () => {
   if (cachedFallbackImage) return cachedFallbackImage;
   const candidates = [
-    { path: path.resolve(__dirname, '../../public/images/placeholder-product.webp'), type: 'image/webp' },
-    { path: path.resolve(__dirname, '../../public/haveitall-logo.webp'), type: 'image/png' },
-    { path: path.resolve(__dirname, '../../dist/haveitall-logo.webp'), type: 'image/png' }
+    { path: path.resolve(__dirname, '../../client/public/images/placeholder-product.webp'), type: 'image/webp' },
+    { path: path.resolve(__dirname, '../../client/public/haveitall-logo.webp'), type: 'image/webp' },
+    { path: path.resolve(__dirname, '../../client/dist/haveitall-logo.webp'), type: 'image/webp' }
   ];
   for (const candidate of candidates) {
     try {
@@ -191,57 +191,110 @@ router.get('/', async (req, res) => {
     return res.status(400).json({ error: 'Only HTTP/HTTPS URLs are supported' });
   }
 
+// Bounded in-memory LRU cache for processed proxy images (eliminates repeat Sharp CPU & upstream fetches)
+const IMAGE_CACHE_MAX_ITEMS = 150;
+const IMAGE_CACHE_TTL_MS = 30 * 60 * 1000;
+const imageMemoryCache = new Map();
+const inFlightImageRequests = new Map();
+
+const getCachedImage = (key) => {
+  const entry = imageMemoryCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    imageMemoryCache.delete(key);
+    return null;
+  }
+  // Refresh LRU order
+  imageMemoryCache.delete(key);
+  imageMemoryCache.set(key, entry);
+  return entry;
+};
+
+const setCachedImage = (key, buffer, contentType) => {
+  if (!buffer || buffer.length > 512 * 1024) return;
+  if (imageMemoryCache.size >= IMAGE_CACHE_MAX_ITEMS) {
+    const oldestKey = imageMemoryCache.keys().next().value;
+    if (oldestKey) imageMemoryCache.delete(oldestKey);
+  }
+  imageMemoryCache.set(key, {
+    buffer,
+    contentType,
+    expiresAt: Date.now() + IMAGE_CACHE_TTL_MS
+  });
+};
+
   // Validate hostname against SSRF & allowlist
   if (!isAllowedHost(targetUrl.hostname)) {
     return res.status(403).json({ error: 'Host not permitted for image proxying' });
   }
 
-  // Build ordered resolution candidates: upgrade Amazon _SX..._/_SY..._ -> _SL1500_ -> _SX1000_ -> original
+  const rawW = parseInt(req.query.w, 10);
+  const targetWidth = Math.min(Number.isFinite(rawW) && rawW > 0 ? rawW : 500, 1200);
+  const rawQ = parseInt(req.query.q, 10);
+  const quality = Number.isFinite(rawQ) && rawQ >= 10 && rawQ <= 95 ? rawQ : 72;
   const originalStr = targetUrl.toString();
-  const candidates = [];
-  if (isAmazonImageUrl(originalStr)) {
-    const sl1500 = upgradeAmazonImageUrl(originalStr, 1500);
-    const sx1000 = upgradeAmazonImageUrl(originalStr, 1000);
-    candidates.push(sl1500);
-    if (sx1000 !== sl1500) candidates.push(sx1000);
+  const cacheKey = `${originalStr}|w=${targetWidth}|q=${quality}`;
+
+  const cached = getCachedImage(cacheKey);
+  if (cached) {
+    res.setHeader('Content-Type', cached.contentType);
+    res.setHeader('Content-Length', String(cached.buffer.length));
+    res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.status(200).send(cached.buffer);
   }
-  if (!candidates.includes(originalStr)) {
-    candidates.push(originalStr);
-  }
 
-  for (const candidate of candidates) {
-    // First attempt cleanly without third-party hotlink Referer, then retry with origin Referer if blocked
-    let result = await fetchCandidateImage(candidate, false);
-    if (!result) {
-      result = await fetchCandidateImage(candidate, true);
-    }
-    if (result && result.buffer.length > 0) {
-      let outBuffer = result.buffer;
-      let outType = result.contentType;
-
-      const rawW = parseInt(req.query.w, 10);
-      const targetWidth = Math.min(Number.isFinite(rawW) && rawW > 0 ? rawW : 500, 1200);
-      const rawQ = parseInt(req.query.q, 10);
-      const quality = Number.isFinite(rawQ) && rawQ >= 10 && rawQ <= 95 ? rawQ : 72;
-
-      try {
-        let pipeline = sharp(result.buffer, { failOn: 'none' }).rotate();
-        if (targetWidth) {
-          pipeline = pipeline.resize(targetWidth, null, { fit: 'inside', withoutEnlargement: true });
-        }
-        outBuffer = await pipeline.webp({ quality }).toBuffer();
-        outType = 'image/webp';
-      } catch (sharpErr) {
-        // Fallback to original buffer if sharp cannot decode (e.g., SVG)
+  if (!inFlightImageRequests.has(cacheKey)) {
+    inFlightImageRequests.set(cacheKey, (async () => {
+      // Build ordered resolution candidates: upgrade Amazon _SX..._/_SY..._ -> _SL1500_ -> _SX1000_ -> original
+      const candidates = [];
+      if (isAmazonImageUrl(originalStr)) {
+        const sl1500 = upgradeAmazonImageUrl(originalStr, 1500);
+        const sx1000 = upgradeAmazonImageUrl(originalStr, 1000);
+        candidates.push(sl1500);
+        if (sx1000 !== sl1500) candidates.push(sx1000);
+      }
+      if (!candidates.includes(originalStr)) {
+        candidates.push(originalStr);
       }
 
-      res.setHeader('Content-Type', outType);
-      res.setHeader('Content-Length', String(outBuffer.length));
-      res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      return res.status(200).send(outBuffer);
-    }
+      for (const candidate of candidates) {
+        let result = await fetchCandidateImage(candidate, false);
+        if (!result) {
+          result = await fetchCandidateImage(candidate, true);
+        }
+        if (result && result.buffer.length > 0) {
+          let outBuffer = result.buffer;
+          let outType = result.contentType;
+          try {
+            let pipeline = sharp(result.buffer, { failOn: 'none' }).rotate();
+            if (targetWidth) {
+              pipeline = pipeline.resize(targetWidth, null, { fit: 'inside', withoutEnlargement: true });
+            }
+            outBuffer = await pipeline.webp({ quality }).toBuffer();
+            outType = 'image/webp';
+          } catch (sharpErr) {
+            // Fallback to original buffer if sharp cannot decode (e.g., SVG)
+          }
+          setCachedImage(cacheKey, outBuffer, outType);
+          return { buffer: outBuffer, contentType: outType };
+        }
+      }
+      return null;
+    })().finally(() => {
+      inFlightImageRequests.delete(cacheKey);
+    }));
+  }
+
+  const processed = await inFlightImageRequests.get(cacheKey);
+  if (processed) {
+    res.setHeader('Content-Type', processed.contentType);
+    res.setHeader('Content-Length', String(processed.buffer.length));
+    res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.status(200).send(processed.buffer);
   }
 
   console.warn(`[Image Proxy] Upstream failed for ${originalStr}; serving local fallback asset`);

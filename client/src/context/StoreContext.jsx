@@ -104,8 +104,8 @@ export const StoreProvider = ({ children }) => {
     }
   });
 
-  // Banners: initialized to empty array
-  const [banners, setBanners] = useState([]);
+  // Banners: hydrated from SSR initial data when available for instant above-the-fold render
+  const [banners, setBanners] = useState(() => (Array.isArray(ssrData?.banners) ? ssrData.banners : []));
 
   // Slider Timing Settings (Interval & Transit Time)
   const [sliderSettings, setSliderSettings] = useState(() => {

@@ -616,7 +616,7 @@ const buildFaqJsonLd = (faqs = []) => {
   };
 };
 
-export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], categories = [], reviews = [] } = {}) => {
+export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], categories = [], reviews = [], banners = [] } = {}) => {
   const effectiveCatalogProducts = (Array.isArray(products) && products.length > 0)
     ? products
     : INITIAL_PRODUCTS;
@@ -1923,12 +1923,18 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       type: 'home',
       products: activeProducts.slice(0, 24),
       brands: activeBrands,
-      categories: activeCategories
+      categories: activeCategories,
+      banners: Array.isArray(banners) ? banners : []
     };
+
+    const firstBannerUrl = Array.isArray(banners) && banners[0] && typeof banners[0].image === 'string'
+      ? banners[0].image
+      : '';
 
     let html = replaceHeadSeo(baseHtml, {
       canonicalUrl: `${SITE_URL}/`,
       schemaOrg: homeSchema,
+      preloadImageUrl: firstBannerUrl,
       initialData: initialDataPayload
     });
     html = replaceRootContent(html, semanticContent);
@@ -1947,7 +1953,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 /**
  * Replaces or injects head tags (<title>, <meta description>, canonical link, OpenGraph, JSON-LD, Robots)
  */
-function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, imageWidth, imageHeight, type = 'website', price, schemaOrg, robots, initialData }) {
+function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, imageWidth, imageHeight, type = 'website', price, schemaOrg, robots, preloadImageUrl, initialData }) {
   let out = html;
 
   if (title) {
@@ -2042,6 +2048,10 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, imageUrl, imag
 
   if (!/application\/rss\+xml/i.test(out)) {
     out = out.replace('</head>', `    <link rel="alternate" type="application/rss+xml" title="HaveItAll.lk Latest Products" href="${SITE_URL}/feed.xml" />\n  </head>`);
+  }
+
+  if (preloadImageUrl && !preloadImageUrl.startsWith('data:')) {
+    out = out.replace('</head>', `    <link rel="preload" as="image" href="${escapeHtml(preloadImageUrl)}" fetchpriority="high" />\n  </head>`);
   }
 
   if (initialData) {
