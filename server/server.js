@@ -56,7 +56,7 @@ app.disable('x-powered-by');
 app.use(compression({ threshold: 1024 }));
 
 // Short-lived in-memory cache for public catalog data & index.html (invalidated on admin writes)
-const CATALOG_CACHE_TTL_MS = 60 * 1000;
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
 let publicCatalogCache = { data: null, expiresAt: 0, promise: null };
 let cachedIndexHtml = { path: '', content: '' };
 
@@ -497,7 +497,7 @@ app.use(async (req, res, next) => {
 
       const status = result.status || 200;
       if (status === 200 && !isPrivateAppPath(req.path)) {
-        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.setHeader('Cache-Control', req.path === '/' ? 'public, max-age=300, must-revalidate' : 'public, max-age=0, must-revalidate');
       } else {
         res.setHeader('Cache-Control', 'private, no-store');
       }

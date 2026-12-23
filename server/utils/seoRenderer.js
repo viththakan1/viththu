@@ -1499,15 +1499,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     : [];
 
   const activeBrands = Array.isArray(brands)
-    ? brands.filter(b => b && b.isDeleted !== true)
+    ? brands.filter(b => b && b.isDeleted !== true && !/^uncategorised$/i.test(String(b.name || '').trim()))
     : [];
 
   const activeCategories = Array.isArray(categories)
     ? categories.filter(c => c && c.isDeleted !== true)
     : [];
 
-  // 5. Shop Page (/shop)
-  if (cleanPath === '/shop') {
+  // 5. Shop Page (/shop or /products)
+  if (cleanPath === '/shop' || cleanPath === '/products') {
     const title = 'Online Beauty, Skincare, Cosmetics & Health Supplements Store Sri Lanka | HaveItAll.lk';
     const description = 'Browse 100% authentic skincare, health supplements, cosmetics, and beauty appliances at HaveItAll.lk. Islandwide Cash on Delivery across Sri Lanka.';
     const canonicalUrl = `${SITE_URL}/shop`;
@@ -1699,11 +1699,30 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
   // 8. Homepage Pre-Rendering (cleanPath === '/')
   if (cleanPath === '/') {
-    const featuredProds = activeProducts.slice(0, 16);
+    const featuredList = activeProducts.filter(p => p.featured);
+    const featuredProds = (featuredList.length > 0 ? featuredList : activeProducts).slice(0, 16);
     const featuredCards = featuredProds.map((p, idx) => buildProductCard(p, idx)).join('');
-    const brandPills = activeBrands.slice(0, 10).map(b => {
+
+    // Non-empty active categories with real product counts
+    const nonEmptyCategories = activeCategories
+      .map((c) => {
+        const cName = String(c.name || '').trim();
+        const cSlug = c.slug || toSlug(cName);
+        const count = activeProducts.filter((p) => {
+          const pCat = String(p.category || '').trim();
+          return pCat.toLowerCase() === cName.toLowerCase() || toSlug(pCat) === cSlug;
+        }).length;
+        return { ...c, name: cName, slug: cSlug, count };
+      })
+      .filter((c) => c.name && c.count > 0);
+
+    const categoryPills = nonEmptyCategories.map((c) =>
+      `<a href="/category/${escapeHtml(c.slug)}" style="display:inline-block;padding:8px 14px;background:#f8fafc;border:1px solid #e2e8f0;color:#0f172a;border-radius:12px;text-decoration:none;font-weight:700;font-size:13px;">${escapeHtml(c.name)} <span style="color:#00838f;">(${c.count})</span></a>`
+    ).join(' ');
+
+    const brandPills = activeBrands.map((b) => {
       const bSlug = b.slug || toSlug(b.name);
-      return `<a href="/brand/${bSlug}" style="display:inline-block;padding:8px 16px;background:#f0fdfa;border:1px solid #ccfbf1;color:#0f766e;border-radius:20px;text-decoration:none;font-weight:700;font-size:13px;">${escapeHtml(b.name)}</a>`;
+      return `<a href="/brand/${escapeHtml(bSlug)}" style="display:inline-block;padding:8px 16px;background:#f0fdfa;border:1px solid #ccfbf1;color:#0f766e;border-radius:20px;text-decoration:none;font-weight:700;font-size:13px;">${escapeHtml(b.name)}</a>`;
     }).join(' ');
 
     const nowIso = new Date().toISOString();
@@ -1711,19 +1730,19 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
     const homeFaqs = [
       {
-        q: 'Is HaveItAll.lk a verified skincare and supplement retailer in Sri Lanka?',
-        a: 'Yes, HaveItAll.lk is a verified Sri Lankan online retailer that stocks 100% genuine skincare, cosmetics, and health supplements sourced from official brand manufacturers and authorized distributors with a strict zero-counterfeit policy.'
+        q: 'Is haveitall.lk a verified skincare and supplement retailer in Sri Lanka?',
+        a: 'Yes, haveitall.lk is a verified Sri Lankan online retailer that stocks 100% genuine skincare, cosmetics, and health supplements sourced from official brand manufacturers and authorized distributors with a strict zero-counterfeit policy.'
       },
       {
-        q: 'How does islandwide Cash on Delivery work?',
-        a: 'HaveItAll.lk provides Cash on Delivery across all 25 districts in Sri Lanka. Customers place their orders online without advance payment and pay the delivery courier in cash upon receiving their sealed parcel at their doorstep.'
+        q: 'How do free delivery and islandwide Cash on Delivery work?',
+        a: 'haveitall.lk offers free delivery on all orders above LKR 10,000 and Cash on Delivery across all 25 districts in Sri Lanka. Customers place their orders online without advance payment and pay the courier in cash upon receiving their sealed parcel.'
       },
       {
         q: 'What is the delivery time for orders in Sri Lanka?',
-        a: 'Orders placed on HaveItAll.lk are dispatched from our central hub and delivered islandwide within 2 to 4 business days. Tracking updates are sent directly to your phone via SMS or WhatsApp.'
+        a: 'Orders placed on haveitall.lk are dispatched from our hub and delivered islandwide within 3 to 5 business days. Tracking updates are sent directly to your phone via SMS or WhatsApp.'
       },
       {
-        q: 'What payment methods are supported on HaveItAll.lk?',
+        q: 'What payment methods are supported on haveitall.lk?',
         a: 'We accept Cash on Delivery and direct bank transfer for all orders across Sri Lanka. All prices are listed in Sri Lankan Rupees (LKR) with transparent shipping rates and no hidden fees.'
       }
     ];
@@ -1739,17 +1758,45 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       },
       {
         name: 'Inspect Batch Code & Receive Islandwide',
-        text: 'Receive your sealed parcel within 2 to 4 business days anywhere across all 25 districts and verify the manufacturer batch code on the packaging.'
+        text: 'Receive your sealed parcel within 3 to 5 business days anywhere across all 25 districts and verify the manufacturer batch code on the packaging.'
       }
     ];
 
     const homeSchema = [
       {
         '@context': 'https://schema.org',
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization-ssr`,
+        name: 'haveitall.lk',
+        url: SITE_URL,
+        logo: `${SITE_URL}/haveitall-logo.webp`,
+        telephone: '+94770650063',
+        email: 'buyclicks2020@gmail.com',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'Sellathurai Veethy',
+          addressLocality: 'Mallakam',
+          addressRegion: 'Jaffna',
+          addressCountry: 'LK'
+        }
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: 'Featured Authentic Products on haveitall.lk',
+        itemListElement: featuredProds.map((p, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: `${SITE_URL}/product/${p.slug || toSlug(p.name || p.title || p.id)}`,
+          name: p.name || p.title
+        }))
+      },
+      {
+        '@context': 'https://schema.org',
         '@type': 'WebPage',
         '@id': `${SITE_URL}/#webpage`,
         url: `${SITE_URL}/`,
-        name: 'HaveItAll.lk | Authentic Skincare & Beauty in Sri Lanka',
+        name: 'haveitall.lk | Authentic Skincare & Beauty in Sri Lanka',
         inLanguage: 'en-LK',
         datePublished: '2024-01-01T00:00:00+05:30',
         dateModified: nowIso,
@@ -1771,7 +1818,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
       {
         '@context': 'https://schema.org',
         '@type': 'HowTo',
-        name: 'How to Order and Verify Genuine Skincare on HaveItAll.lk',
+        name: 'How to Order and Verify Genuine Skincare on haveitall.lk',
         description: 'Step-by-step guide to ordering genuine global skincare, cosmetics, and supplements with islandwide Cash on Delivery in Sri Lanka.',
         totalTime: 'PT3M',
         step: homeHowToSteps.map((step, i) => ({
@@ -1791,7 +1838,7 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         dateModified: nowIso,
         author: {
           '@type': 'Organization',
-          name: 'HaveItAll.lk Quality & Editorial Team',
+          name: 'haveitall.lk Quality & Editorial Team',
           url: `${SITE_URL}/about`
         },
         publisher: { '@id': `${SITE_URL}/#organization` },
@@ -1802,15 +1849,16 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
     const semanticContent = `
       <main class="ssr-homepage-container" style="max-width:1280px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
         <header style="background:linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%);border-radius:20px;padding:40px 24px;border:1px solid #ccfbf1;margin-bottom:32px;box-shadow:0 4px 16px rgba(0,131,143,0.06);text-align:center;">
-          <h1 style="font-size:32px;font-weight:900;color:#0f172a;line-height:1.25;margin:0 0 16px 0;">HaveItAll.lk | 100% Authentic Skincare, Supplements & Cosmetics in Sri Lanka</h1>
+          <h1 style="font-size:32px;font-weight:900;color:#0f172a;line-height:1.25;margin:0 0 16px 0;">haveitall.lk | 100% Authentic Skincare, Supplements & Cosmetics in Sri Lanka</h1>
           <p style="font-size:16px;color:#475569;max-width:800px;margin:0 auto 24px auto;line-height:1.6;">Sri Lanka's trusted online beauty and wellness store. Shop genuine global skincare, cosmetics, health supplements, and personal care appliances with fast islandwide Cash on Delivery across all 25 districts.</p>
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:20px;font-size:14px;color:#00838f;font-weight:700;">
             <span>✓ 100% Original Guarantee</span>
+            <span>✓ Free delivery on all orders above LKR 10,000</span>
             <span>✓ Islandwide Cash on Delivery</span>
-            <span>✓ 2–4 Day Islandwide Delivery</span>
+            <span>✓ 3–5 Business Days Delivery</span>
             <span>✓ Batch-Verified Global Brands</span>
           </div>
-          <p style="font-size:12px;color:#64748b;margin:16px 0 0 0;">Updated <time datetime="${todayDate}">${todayDate}</time> &bull; Curated by the <a href="/about" style="color:#00838f;text-decoration:none;font-weight:600;">HaveItAll.lk Editorial &amp; Quality Team</a></p>
+          <p style="font-size:12px;color:#64748b;margin:16px 0 0 0;">Updated <time datetime="${todayDate}">${todayDate}</time> &bull; Curated by the <a href="/about" style="color:#00838f;text-decoration:none;font-weight:600;">haveitall.lk Editorial &amp; Quality Team</a></p>
         </header>
 
         <nav aria-label="Main Departments" style="margin-bottom:32px;">
@@ -1820,8 +1868,8 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
               <div style="font-size:16px;margin-bottom:4px;color:#00838f;">Skincare & Cosmetics</div>
               <div style="font-size:12px;color:#64748b;">Serums, Sunscreens, Cleansers</div>
             </a>
-            <a href="/shop" style="display:block;background:white;padding:20px;border-radius:16px;border:1px solid #e2e8f0;text-decoration:none;color:#0f172a;font-weight:800;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,0.04);">
-              <div style="font-size:16px;margin-bottom:4px;color:#00838f;">Health Supplements</div>
+            <a href="/products" style="display:block;background:white;padding:20px;border-radius:16px;border:1px solid #e2e8f0;text-decoration:none;color:#0f172a;font-weight:800;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+              <div style="font-size:16px;margin-bottom:4px;color:#00838f;">All Products &amp; Supplements</div>
               <div style="font-size:12px;color:#64748b;">Vitamins & Nutrition</div>
             </a>
             <a href="/appliances" style="display:block;background:white;padding:20px;border-radius:16px;border:1px solid #e2e8f0;text-decoration:none;color:#0f172a;font-weight:800;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,0.04);">
@@ -1839,10 +1887,18 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
           </div>
         </nav>
 
+        ${nonEmptyCategories.length > 0 ? `
+        <section aria-label="Shop by Category" style="margin-bottom:32px;background:white;border-radius:16px;padding:24px;border:1px solid #e2e8f0;">
+          <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">Browse Active Categories</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            ${categoryPills}
+          </div>
+        </section>` : ''}
+
         <section aria-label="Featured Products" style="margin-bottom:40px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
             <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0;">Featured Products in Sri Lanka</h2>
-            <a href="/shop" style="color:#00838f;text-decoration:none;font-weight:700;font-size:14px;">View All &rarr;</a>
+            <a href="/products" style="color:#00838f;text-decoration:none;font-weight:700;font-size:14px;">View All (${activeProducts.length}) &rarr;</a>
           </div>
           <div class="ssr-products-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:16px;">
             ${featuredCards}
@@ -1850,15 +1906,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         </section>
 
         <section aria-label="Featured Brands" style="margin-bottom:40px;background:white;border-radius:16px;padding:24px;border:1px solid #e2e8f0;">
-          <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">Popular Verified Brands</h2>
-          <p style="font-size:14px;color:#475569;line-height:1.6;margin:0 0 14px 0;">We stock sealed imports from dermatologist-recommended global brands including <a href="https://www.cerave.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">CeraVe</a>, <a href="https://www.cosrx.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">COSRX</a>, and <a href="https://theordinary.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">The Ordinary</a>, with batch-code verification on every shipment.</p>
+          <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">Verified Brands Stocked (${activeBrands.length})</h2>
+          <p style="font-size:14px;color:#475569;line-height:1.6;margin:0 0 14px 0;">We stock sealed imports from dermatologist-recommended global brands including <a href="https://www.cetaphil.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">Cetaphil</a>, <a href="https://www.bioderma.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">Bioderma</a>, <a href="https://www.cerave.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">CeraVe</a>, and <a href="https://theordinary.com" rel="noopener noreferrer" target="_blank" style="color:#00838f;font-weight:600;">The Ordinary</a>, with batch-code verification on every shipment.</p>
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
             ${brandPills}
           </div>
         </section>
 
         <section aria-label="How to Order and Verify Products" style="background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:28px 24px;margin-bottom:32px;">
-          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">How to Order &amp; Verify Genuine Skincare on HaveItAll.lk</h2>
+          <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 16px 0;">How to Order &amp; Verify Genuine Skincare on haveitall.lk</h2>
           <ol style="margin:0;padding-left:20px;color:#475569;line-height:1.7;font-size:15px;">
             ${homeHowToSteps.map((s) => `<li style="margin-bottom:10px;"><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.text)}</li>`).join('')}
           </ol>
@@ -1866,10 +1922,10 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
 
         <article aria-label="Sri Lanka Skincare and Supplement Buying Guide" style="background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:28px 24px;margin-bottom:32px;">
           <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 12px 0;">Sri Lanka Skincare &amp; Supplement Buying Guide (${todayDate.slice(0, 4)})</h2>
-          <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 14px 0;">Choosing daily skincare in a tropical climate requires lightweight sunscreens, barrier-supporting cleansers, and stable active serums. Every batch stocked at HaveItAll.lk is stored in temperature-controlled conditions and inspected before dispatch.</p>
-          <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px 0;">When comparing serums or glutathione supplements, always check the manufacturer lot code and sealed cap. For example, Japanese Opitac glutathione tablets and Korean SPF 50+ sunscreens include factory batch numbers that buyers can verify upon doorstep delivery.</p>
+          <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 14px 0;">Choosing daily skincare in a tropical climate requires lightweight sunscreens, barrier-supporting cleansers, and stable active serums. Every batch stocked at haveitall.lk is stored in temperature-controlled conditions and inspected before dispatch.</p>
+          <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px 0;">When comparing serums or glutathione supplements, always check the manufacturer lot code and sealed cap. Japanese Opitac glutathione tablets and dermatologist-tested sunscreens include factory batch numbers that buyers can verify upon doorstep delivery.</p>
           <blockquote style="margin:0 0 18px 0;padding:12px 16px;background:#f8fafc;border-left:4px solid #00838f;color:#334155;font-size:14px;line-height:1.6;">
-            &ldquo;Consistent daily SPF 50+ protection paired with ceramide-rich moisturizers helps protect skin barriers in humid coastal weather.&rdquo; &mdash; HaveItAll.lk Quality &amp; Editorial Team
+            &ldquo;Consistent daily SPF 50+ protection paired with ceramide-rich moisturizers helps protect skin barriers in humid coastal weather.&rdquo; &mdash; haveitall.lk Quality &amp; Editorial Team
           </blockquote>
           <table style="width:100%;border-collapse:collapse;font-size:14px;color:#334155;">
             <thead>
@@ -1883,20 +1939,20 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
             <tbody>
               <tr>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">Skincare &amp; Sunscreens</td>
-                <td style="padding:10px 12px;border:1px solid #e2e8f0;">CeraVe, COSRX, Beauty of Joseon</td>
-                <td style="padding:10px 12px;border:1px solid #e2e8f0;">2&ndash;4 business days</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Cetaphil, Bioderma, Simple, Minimalist</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">3&ndash;5 business days</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">Cash on Delivery / Bank Transfer</td>
               </tr>
               <tr>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">Health Supplements</td>
-                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Chicnutrix, OZiva</td>
-                <td style="padding:10px 12px;border:1px solid #e2e8f0;">2&ndash;4 business days</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Chicnutrix, OZiva, Plix</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">3&ndash;5 business days</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">Cash on Delivery / Bank Transfer</td>
               </tr>
               <tr>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">Beauty Appliances</td>
-                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Grooming &amp; Styling Tools</td>
-                <td style="padding:10px 12px;border:1px solid #e2e8f0;">2&ndash;4 business days</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">Philips &amp; Grooming Tools</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;">3&ndash;5 business days</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">Cash on Delivery / Bank Transfer</td>
               </tr>
             </tbody>
@@ -1914,7 +1970,15 @@ export const renderSSRHtml = (pathname, baseHtml, { products = [], brands = [], 
         </section>
 
         <footer style="border-top:1px solid #e2e8f0;padding-top:24px;font-size:13px;color:#64748b;line-height:1.6;text-align:center;">
-          <p><strong>HaveItAll.lk Head Office:</strong> Sellathurai Veethy, Mallakam, Jaffna, Sri Lanka | <strong>Customer Care:</strong> +94 77 065 0063 | <strong>Email:</strong> buyclicks2020@gmail.com | <a href="/about" style="color:#00838f;text-decoration:none;">About Us</a></p>
+          <nav aria-label="Store Policies" style="display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-bottom:12px;">
+            <a href="/products" style="color:#00838f;text-decoration:none;font-weight:600;">All Products</a>
+            <a href="/about" style="color:#00838f;text-decoration:none;font-weight:600;">About Us</a>
+            <a href="/contact" style="color:#00838f;text-decoration:none;font-weight:600;">Contact</a>
+            <a href="/shipping-returns" style="color:#00838f;text-decoration:none;font-weight:600;">Shipping &amp; Returns</a>
+            <a href="/privacy-policy" style="color:#00838f;text-decoration:none;font-weight:600;">Privacy Policy</a>
+            <a href="/terms" style="color:#00838f;text-decoration:none;font-weight:600;">Terms of Service</a>
+          </nav>
+          <p><strong>haveitall.lk Head Office:</strong> Sellathurai Veethy, Mallakam, Jaffna, Sri Lanka | <strong>Customer Care:</strong> +94 77 065 0063 | <strong>Email:</strong> buyclicks2020@gmail.com</p>
         </footer>
       </main>
     `;

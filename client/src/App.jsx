@@ -82,6 +82,7 @@ export function App() {
           {/* Storefront Customer Routes */}
           <Route path="/" element={<HomePage />} />
           <Route path="/shop" element={<ShopPage />} />
+          <Route path="/products" element={<ShopPage />} />
           <Route path="/category/:categorySlug" element={<ShopPage />} />
           <Route path="/cosmetics" element={<DepartmentPage department="Cosmetics" />} />
           <Route path="/cosmatics" element={<Navigate to="/cosmetics" replace />} />
@@ -100,8 +101,10 @@ export function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/return-policy" element={<PoliciesPage />} />
+          <Route path="/shipping-returns" element={<PoliciesPage />} />
           <Route path="/privacy-policy" element={<PoliciesPage />} />
           <Route path="/terms-of-service" element={<PoliciesPage />} />
+          <Route path="/terms" element={<PoliciesPage />} />
           <Route path="/login" element={<CustomerAuthPage />} />
           <Route path="/register" element={<CustomerAuthPage />} />
           <Route path="/profile" element={<CustomerProfilePage />} />

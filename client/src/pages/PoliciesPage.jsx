@@ -9,13 +9,13 @@ export const PoliciesPage = () => {
   let title = 'Store Policies';
   let icon = <ShieldCheck className="w-6 h-6 text-cyan-600" />;
 
-  if (path === '/return-policy') {
+  if (path === '/return-policy' || path === '/shipping-returns') {
     title = 'Shipping, Return & Exchange Policy';
     icon = <Truck className="w-6 h-6 text-cyan-600" />;
   } else if (path === '/privacy-policy') {
     title = 'Privacy Policy';
     icon = <ShieldCheck className="w-6 h-6 text-cyan-600" />;
-  } else if (path === '/terms-of-service') {
+  } else if (path === '/terms-of-service' || path === '/terms') {
     title = 'Terms of Service';
     icon = <FileText className="w-6 h-6 text-cyan-600" />;
   }
@@ -40,11 +40,11 @@ export const PoliciesPage = () => {
       </div>
 
       <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-xs space-y-6 text-xs sm:text-sm text-slate-600 leading-relaxed">
-        {path === '/return-policy' && (
+        {(path === '/return-policy' || path === '/shipping-returns') && (
           <>
             <h3 className="font-heading text-lg font-bold text-slate-900">1. Islandwide Sri Lanka Delivery</h3>
             <p>
-              We deliver to all addresses within Sri Lanka via reputable domestic courier partners. Standard deliveries are dispatched within 24-48 business hours from our Colombo atelier and typically reach destinations within 3 to 5 business days.
+              We deliver to all addresses within Sri Lanka via reputable domestic courier partners. Standard deliveries are dispatched within 24-48 business hours from our Mallakam, Jaffna head office and islandwide dispatch hubs, typically reaching destinations within 3 to 5 business days.
             </p>
             <ul className="list-disc pl-5 space-y-1">
               <li>Free delivery is granted for all orders above LKR 10,000.</li>
@@ -84,7 +84,7 @@ export const PoliciesPage = () => {
           </>
         )}
 
-        {path === '/terms-of-service' && (
+        {(path === '/terms-of-service' || path === '/terms') && (
           <>
             <h3 className="font-heading text-lg font-bold text-slate-900">1. Product Descriptions & Photography</h3>
             <p>

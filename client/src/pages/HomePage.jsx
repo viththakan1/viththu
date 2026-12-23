@@ -455,8 +455,8 @@ export const HomePage = () => {
                 <div className="flex items-start gap-3">
                   <CheckCircle2 className="w-5 h-5 text-cyan-600 shrink-0 mt-0.5" />
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">Personalized Colombo Concierge</h4>
-                    <p className="text-xs text-slate-500">Custom size consultations and styling recommendations via WhatsApp.</p>
+                    <h4 className="text-sm font-bold text-slate-900">Sri Lanka Skincare Consultation</h4>
+                    <p className="text-xs text-slate-500">Personalized skincare routine guidance and batch-code verification via WhatsApp from our Mallakam, Jaffna team.</p>
                   </div>
                 </div>
               </div>
