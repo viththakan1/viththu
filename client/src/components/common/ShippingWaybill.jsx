@@ -201,7 +201,7 @@ export const ShippingWaybill = ({
       font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
     }
     .waybill-header-id {
-      font-size: 14.5px;
+      font-size: 9.5px;
       font-weight: bold;
       color: #000000 !important;
       letter-spacing: 0.5px;
@@ -478,7 +478,7 @@ export const ShippingWaybill = ({
             </div>
 
             <div className="mt-1.5 text-center">
-              <span className="font-bold text-[14.5px] tracking-tight text-black font-mono">
+              <span className="font-bold text-[9.5px] tracking-tight text-black font-mono">
                 Waybill ID : {waybillId}
               </span>
             </div>
