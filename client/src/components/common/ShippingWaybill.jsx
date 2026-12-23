@@ -168,8 +168,8 @@ export const ShippingWaybill = ({
       gap: 3mm;
     }
     .brand-logo-img {
-      height: 12mm;
-      max-height: 12mm;
+      height: 15mm;
+      max-height: 15mm;
       width: auto;
       object-fit: contain;
       display: block;
@@ -465,7 +465,7 @@ export const ShippingWaybill = ({
                 src={HAVEITALL_LOGO}
                 alt="HAVEITALL Logo"
                 className="w-auto object-contain"
-                style={{ height: '12mm', maxHeight: '13mm' }}
+                style={{ height: '15mm', maxHeight: '16mm' }}
               />
               <div className="flex flex-col text-left">
                 <span className="text-[23px] font-black tracking-tight text-black uppercase leading-tight font-sans">
