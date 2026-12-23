@@ -528,7 +528,7 @@ export const ShippingWaybill = ({
               <span className="font-normal">Order ID: </span>
               <span className="font-normal">{order?.id || 'Msskincare'}</span>
             </p>
-            <p className="text-black leading-snug truncate max-w-[90mm]">
+            <p className="text-black leading-snug break-words">
               <span className="font-normal">Parcel Desc: </span>
               <span className="font-normal">{parcelDesc}</span>
             </p>
