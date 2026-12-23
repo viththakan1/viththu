@@ -4,7 +4,7 @@
     {
       "identifier": "urn:air:haveitall.lk:content:llms",
       "displayName": "haveitall.lk LLM Summary",
-      "type": "text/markdown",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
       "url": "https://haveitall.lk/llms.txt",
       "representativeQueries": [
         "Buy authentic imported skincare and sunscreens in Sri Lanka",
