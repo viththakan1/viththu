@@ -1,31 +1,32 @@
-# HaveItAll.lk
-> Sri Lanka's trusted online store for 100% authentic global skincare, health supplements, cosmetics, and beauty appliances with islandwide Cash on Delivery.
+# haveitall.lk
+
+> Sri Lanka's trusted online store for 100% authentic imported skincare, cosmetics, health supplements, beauty appliances, and lifestyle products with islandwide Cash on Delivery.
 
 ## Main Catalog Departments
-- [Skincare & Cosmetics](https://haveitall.lk/cosmetics): 100% authentic face serums, sunscreens, moisturizers, cleansers, and lip care in Sri Lanka.
-- [Health Supplements](https://haveitall.lk/shop): Verified glutathione tablets, hair growth vitamins, and daily wellness nutrition.
-- [Beauty Appliances](https://haveitall.lk/appliances): Authentic trimmers, shavers, and personal grooming appliances.
-- [Fashion & Lifestyle](https://haveitall.lk/fashion): Men's and women's curated accessories, watches, and apparel.
-- [Brand Stockists Directory](https://haveitall.lk/brands): Verified authentic brand portfolio including Foxtale, Pilgrim, UV Doux, Chicnutrix, Woodoo, and Reginald.
+- [Shop All Products](https://haveitall.lk/shop): Complete catalog of genuine skincare, cosmetics, supplements, and beauty essentials in Sri Lanka.
+- [Skincare & Cosmetics](https://haveitall.lk/cosmetics): Authentic face serums, sunscreens, moisturizers, cleansers, and lip care.
+- [Beauty Appliances](https://haveitall.lk/appliances): Genuine trimmers, shavers, and personal grooming appliances.
+- [Fashion & Lifestyle](https://haveitall.lk/fashion): Curated accessories, watches, and lifestyle products.
+- [Brands Directory](https://haveitall.lk/brands): Verified global brands stocked in Sri Lanka including CeraVe, COSRX, The Ordinary, Simple, Chicnutrix, and OZiva.
 
 ## Popular Categories
 - [Moisturizers](https://haveitall.lk/category/moisturizers): Hydrating barrier creams, gel moisturizers, and night creams.
 - [Sunscreens](https://haveitall.lk/category/sunscreens): Broad spectrum SPF 50+ PA++++ UV protection with zero white cast.
-- [Face Serums](https://haveitall.lk/category/face-serum): Active brightening Vitamin C, Niacinamide, and hydrating Hyaluronic Acid serums.
-- [Hair Serums](https://haveitall.lk/category/hair-serum): Stimulating scalp growth oils and anti-frizz nourishing serums.
+- [Face Serums](https://haveitall.lk/category/face-serum): Brightening Vitamin C, Niacinamide, and Hyaluronic Acid serums.
+- [Hair Serums](https://haveitall.lk/category/hair-serum): Scalp growth oils and anti-frizz nourishing serums.
 - [Face Washes](https://haveitall.lk/category/face-washes): Gentle foaming, anti-acne, and exfoliating cleansers.
 
-## Customer Support & Trust Policies
-- [Order Tracking](https://haveitall.lk/order-tracking): Real-time delivery tracking across all 25 districts of Sri Lanka.
-- [Frequently Asked Questions](https://haveitall.lk/faq): Answers to questions regarding authenticity, delivery times, and payments.
+## Customer Support & Policies
+- [Track Your Order](https://haveitall.lk/order-tracking): Real-time delivery tracking across all 25 districts of Sri Lanka.
+- [About HaveItAll.lk](https://haveitall.lk/about): Our sourcing standards, batch verification, and quality guarantee.
+- [Return & Delivery Policy](https://haveitall.lk/return-policy): Free delivery on orders above LKR 10,000, islandwide Cash on Delivery, and 7-day return policy.
 - [Contact Customer Care](https://haveitall.lk/contact): Telephone and WhatsApp support at +94 77 065 0063.
-- [XML Sitemap](https://haveitall.lk/sitemap.xml): Complete machine-readable XML sitemap index for search engines and AI agents.
-- [Full LLM Knowledge Manifest](https://haveitall.lk/llms-full.txt): Detailed product, policy, and catalog manifest for LLM retrieval.
+- [XML Sitemap](https://haveitall.lk/sitemap.xml): Machine-readable sitemap for search engines and AI agents.
+- [Full LLM Knowledge Manifest](https://haveitall.lk/llms-full.txt): Detailed product and policy manifest for LLM retrieval.
 
 ## Key Facts & Shopping Policies
-- Authenticity Guarantee: 100% authentic products guaranteed; strictly sourced from verified manufacturers and authorized regional distributors.
-- Islandwide Cash on Delivery (COD): Available across all 25 districts of Sri Lanka including Colombo, Kandy, Galle, Jaffna, Gampaha, and Batticaloa.
-- Delivery Speed: Fast islandwide delivery within 2 to 4 business days.
-- Currency & Payments: All prices quoted in Sri Lankan Rupees (LKR). Payment accepted via Cash on Delivery and Direct Bank Transfer.
-- Customer Support: Telephone and WhatsApp support at +94 77 065 0063 (Email: buyclicks2020@gmail.com).
-- Physical Address: Sellathurai Veethy, Mallakam, Jaffna, Northern Province, Sri Lanka.
+- Authenticity Guarantee: 100% genuine products sourced from verified manufacturers and authorized distributors.
+- Islandwide Cash on Delivery: Available across all 25 districts of Sri Lanka, plus Direct Bank Transfer.
+- Delivery Speed & Free Shipping: Delivered in 2 to 4 business days; free delivery on all orders above LKR 10,000.
+- Currency: All prices are listed in Sri Lankan Rupees (LKR).
+- Support: +94 77 065 0063 | buyclicks2020@gmail.com | Sellathurai Veethy, Mallakam, Jaffna, Sri Lanka.

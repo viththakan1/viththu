@@ -75,7 +75,20 @@
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=86400, must-revalidate"
+          "value": "public, max-age=3600, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/ard.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, must-revalidate"
         }
       ]
     },
@@ -93,7 +106,7 @@
       ]
     },
     {
-      "source": "/((?!assets|sitemap\\.xml|robots\\.txt|api/image-proxy|image-proxy).*)",
+      "source": "/((?!assets|sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|\\.well-known|api/image-proxy|image-proxy).*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -168,14 +181,6 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/llms.txt",
-      "destination": "/api/index.js"
-    },
-    {
-      "source": "/llms-full.txt",
-      "destination": "/api/index.js"
-    },
-    {
       "source": "/robots.txt",
       "destination": "/robots.txt"
     },
@@ -228,7 +233,7 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/((?!sitemap\\.xml|robots\\.txt|api/).*)",
+      "source": "/((?!sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|\\.well-known/|api/).*)",
       "destination": "/index.html"
     }
   ]

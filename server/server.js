@@ -438,7 +438,20 @@ app.use('/assets', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(404).type('text/plain').send('Asset not found');
 });
-app.use(express.static(distPath, { index: false, maxAge: '1h' }));
+app.use(express.static(distPath, {
+  index: false,
+  maxAge: '1h',
+  dotfiles: 'allow',
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('llms.txt') || filePath.endsWith('llms-full.txt')) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
+    } else if (filePath.endsWith(`${path.sep}.well-known${path.sep}ard.json`) || filePath.endsWith('/.well-known/ard.json')) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
+    }
+  }
+}));
 app.use('/images', express.static(path.join(__dirname, '../client/public/images'), { maxAge: '7d' }));
 
 const isPrivateAppPath = (p = '') => /^\/(admin|vendor|dropshipper|account|cart|checkout|login|register|forgot-password)(\/|$)/i.test(p);
@@ -448,8 +461,8 @@ app.use(async (req, res, next) => {
     return next();
   }
 
-  // Never serve index.html as a fallback for missing static assets (prevents MIME text/html errors on JS/CSS)
-  if (/\.(js|mjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|json|xml|txt)$/i.test(req.path)) {
+  // Never serve index.html as a fallback for missing static assets or .well-known files
+  if (req.path.startsWith('/.well-known/') || /\.(js|mjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|json|xml|txt)$/i.test(req.path)) {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(404).type('text/plain').send('Not found');
   }

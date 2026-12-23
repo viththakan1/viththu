@@ -1,0 +1,17 @@
+{
+  "specVersion": "0.91",
+  "entries": [
+    {
+      "identifier": "urn:air:haveitall.lk:content:llms",
+      "displayName": "haveitall.lk LLM Summary",
+      "type": "text/markdown",
+      "url": "https://haveitall.lk/llms.txt",
+      "representativeQueries": [
+        "Buy authentic imported skincare and sunscreens in Sri Lanka",
+        "HaveItAll.lk Cash on Delivery beauty and health supplements",
+        "Simple Hydrating Light Moisturiser 125ml price in Sri Lanka",
+        "Chicnutrix Glow Glutathione tablets online Sri Lanka"
+      ]
+    }
+  ]
+}
