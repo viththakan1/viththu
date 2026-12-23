@@ -161,7 +161,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https: https://accounts.google.com; frame-src 'self' https://accounts.google.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https: https://accounts.google.com https://cloudflareinsights.com; frame-src 'self' https://accounts.google.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
   res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('X-DNS-Prefetch-Control', 'off');
@@ -426,6 +426,10 @@ ${xmlItems}
 // Serve frontend production build if available (index: false so / hits SSR handler first)
 const distPath = path.join(__dirname, '../client/dist');
 app.use('/assets', express.static(path.join(distPath, 'assets'), { maxAge: '1y', immutable: true }));
+app.use('/assets', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(404).type('text/plain').send('Asset not found');
+});
 app.use(express.static(distPath, { index: false, maxAge: '1h' }));
 app.use('/images', express.static(path.join(__dirname, '../client/public/images'), { maxAge: '7d' }));
 
@@ -434,6 +438,12 @@ const isPrivateAppPath = (p = '') => /^\/(admin|vendor|dropshipper|account|cart|
 app.use(async (req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/api')) {
     return next();
+  }
+
+  // Never serve index.html as a fallback for missing static assets (prevents MIME text/html errors on JS/CSS)
+  if (/\.(js|mjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|json|xml|txt)$/i.test(req.path)) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(404).type('text/plain').send('Not found');
   }
 
   const indexPath = fs.existsSync(path.join(distPath, 'index.html'))
@@ -466,7 +476,7 @@ app.use(async (req, res, next) => {
 
       const status = result.status || 200;
       if (status === 200 && !isPrivateAppPath(req.path)) {
-        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=180, stale-while-revalidate=300');
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       } else {
         res.setHeader('Cache-Control', 'private, no-store');
       }
