@@ -23,7 +23,7 @@ export const CartPage = () => {
   const navigate = useNavigate();
 
   const discountAmount = Math.min(cartSubtotal, Number(couponDiscountAmount) || 0);
-  const isFreeShipping = cartSubtotal >= (settings.freeShippingThreshold || 5000);
+  const isFreeShipping = cartSubtotal >= (settings.freeShippingThreshold || 10000);
   const shippingAmount = isFreeShipping || cartSubtotal === 0 ? 0 : (settings.standardShippingRate || 450);
   const finalTotal = Math.max(0, cartSubtotal - discountAmount) + shippingAmount;
 

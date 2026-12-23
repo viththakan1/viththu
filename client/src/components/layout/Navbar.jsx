@@ -147,7 +147,7 @@ export const Navbar = () => {
       <div className="bg-gradient-to-r from-cyan-900 via-slate-900 to-teal-900 text-white text-[11px] sm:text-xs py-1.5 px-4 text-center font-medium flex items-center justify-center gap-3">
         <span className="flex items-center gap-1.5 text-cyan-200">
           <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-          <span>Islandwide Delivery Across Sri Lanka (3-5 Days)</span>
+          <span>Islandwide Cash on Delivery Across Sri Lanka (3-5 Days)</span>
         </span>
         <span className="hidden md:inline text-cyan-400">|</span>
         <span className="hidden md:flex items-center gap-1">
@@ -155,7 +155,7 @@ export const Navbar = () => {
           <span>WhatsApp Quick Orders: <a href={`https://wa.me/${(settings?.whatsapp || '+94770650063').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="underline hover:text-emerald-300">{settings?.whatsapp || '+94 770650063'}</a></span>
         </span>
         <span className="hidden lg:inline text-cyan-400">|</span>
-        <span className="hidden lg:inline text-amber-200">Free delivery on orders over LKR 5,000</span>
+        <span className="hidden lg:inline text-amber-200">Free delivery on all orders above LKR 10,000</span>
       </div>
 
       {/* Main Navigation Bar */}

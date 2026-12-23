@@ -378,35 +378,35 @@ export const HomePage = () => {
         </div>
       </section>
 
-      {/* Promotional Banner Spotlight */}
+      {/* Free Delivery & Cash on Delivery Spotlight */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-r from-cyan-950 via-slate-900 to-teal-950 text-white p-8 sm:p-12 lg:p-16 border border-cyan-800/40">
           <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-25 hidden md:block">
             <img
               src="/images/home-consultation.webp"
-              alt="Promotional Banner"
+              alt="Islandwide Cash on Delivery and Free Delivery"
               className="w-full h-full object-cover"
             />
           </div>
           <div className="relative z-10 max-w-xl space-y-4">
             <span className="inline-block px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-bold uppercase tracking-wider">
-              Exclusive Beauty Offer
+              Islandwide Cash on Delivery
             </span>
             <h3 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight">
-              100% Authentic Global Skincare & Beauty
+              Free Delivery on All Orders Above LKR 10,000
             </h3>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Enjoy 10% off your first order with coupon code <span className="font-mono font-bold text-amber-300">HAVEITALL10</span>. Islandwide fast delivery and direct WhatsApp assistance included.
+              Shop 100% genuine global skincare, cosmetics, and supplements with islandwide <span className="font-semibold text-white">Cash on Delivery</span> across Sri Lanka. All orders above <span className="font-bold text-amber-300">LKR 10,000</span> qualify automatically for free delivery.
             </p>
             <div className="pt-2 flex flex-wrap gap-4">
               <Link
                 to="/shop"
                 className="px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-colors shadow-md"
               >
-                Shop the Sale Now
+                Shop Now
               </Link>
               <a
-                href={`https://wa.me/${settings.whatsapp.replace(/\D/g, '')}?text=Hello!%20I%20would%20like%20to%20order%20from%20HAVEITALL%20with%20code%20HAVEITALL10`}
+                href={`https://wa.me/${settings.whatsapp.replace(/\D/g, '')}?text=Hello!%20I%20would%20like%20to%20place%20a%20Cash%20on%20Delivery%20order%20from%20HAVEITALL`}
                 target="_blank"
                 rel="noreferrer"
                 className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-md transition-colors flex items-center gap-2"

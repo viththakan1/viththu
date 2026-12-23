@@ -31,7 +31,7 @@ export const CartDrawer = () => {
   const handleApplyCoupon = (e) => {
     e.preventDefault();
     const code = couponCode.trim().toUpperCase();
-    if (code === 'HAVEITALL10' || code === 'WELCOME10' || code === 'BEAUTY10') {
+    if (code === 'WELCOME10' || code === 'BEAUTY10') {
       setDiscountPercent(10);
       setCouponApplied(true);
       setCouponError('');
@@ -40,16 +40,16 @@ export const CartDrawer = () => {
       setCouponApplied(true);
       setCouponError('');
     } else {
-      setCouponError('Invalid coupon code. Try HAVEITALL10 or BEAUTY20');
+      setCouponError('Invalid or expired coupon code.');
     }
   };
 
   const discountAmount = Math.round((cartSubtotal * discountPercent) / 100);
-  const isFreeShipping = cartSubtotal >= (settings.freeShippingThreshold || 5000);
+  const isFreeShipping = cartSubtotal >= (settings.freeShippingThreshold || 10000);
   const shippingAmount = isFreeShipping || cartSubtotal === 0 ? 0 : (settings.standardShippingRate || 450);
   const finalTotal = cartSubtotal - discountAmount + shippingAmount;
 
-  const freeShippingThreshold = settings.freeShippingThreshold || 5000;
+  const freeShippingThreshold = settings.freeShippingThreshold || 10000;
   const progressPercent = Math.min(100, (cartSubtotal / freeShippingThreshold) * 100);
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - cartSubtotal);
 
@@ -211,7 +211,7 @@ export const CartDrawer = () => {
                     type="text"
                     value={couponCode}
                     onChange={e => setCouponCode(e.target.value)}
-                    placeholder="Coupon code (e.g. HAVEITALL10)"
+                    placeholder="Enter coupon code"
                     disabled={couponApplied}
                     className="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-cyan-500 uppercase font-mono"
                   />

@@ -16,15 +16,6 @@ const ensureDbConnected = async () => {
 
 // Built-in fallback storewide promo codes (only used if admin has not defined the same code in MongoDB)
 const DEFAULT_FALLBACK_COUPONS = {
-  HAVEITALL10: {
-    id: 'default-haveitall10',
-    code: 'HAVEITALL10',
-    description: '10% off storewide',
-    discountType: 'percentage',
-    discountValue: 10,
-    scope: 'all',
-    isActive: true
-  },
   WELCOME10: {
     id: 'default-welcome10',
     code: 'WELCOME10',

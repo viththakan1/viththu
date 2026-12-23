@@ -1484,9 +1484,9 @@ export const ProductDetailPage = () => {
                 We deliver to all districts in Sri Lanka including Colombo, Kandy, Galle, Jaffna, Gampaha, and Kurunegala within 3 to 5 business days.
               </p>
               <ul className="list-disc pl-5 space-y-1 text-xs">
-                <li><strong>Free Shipping:</strong> On all orders totaling LKR 5,000 or more.</li>
-                <li><strong>Standard Flat Rate:</strong> LKR 450 for smaller parcels.</li>
-                <li><strong>Cash on Delivery (COD):</strong> Available at checkout across most major postal codes.</li>
+                <li><strong>Free Delivery:</strong> On all orders above LKR 10,000.</li>
+                <li><strong>Standard Flat Rate:</strong> LKR 450 for orders below LKR 10,000.</li>
+                <li><strong>Cash on Delivery:</strong> Available islandwide across all 25 districts in Sri Lanka.</li>
                 <li><strong>WhatsApp Tracking:</strong> Receive live courier waybill tracking updates on WhatsApp.</li>
               </ul>
             </div>

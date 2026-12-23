@@ -47,8 +47,9 @@ export const PoliciesPage = () => {
               We deliver to all addresses within Sri Lanka via reputable domestic courier partners. Standard deliveries are dispatched within 24-48 business hours from our Colombo atelier and typically reach destinations within 3 to 5 business days.
             </p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Free delivery is granted for single orders totaling LKR 5,000 or more.</li>
-              <li>Orders below LKR 5,000 are subject to a flat domestic shipping charge of LKR 450.</li>
+              <li>Free delivery is granted for all orders above LKR 10,000.</li>
+              <li>Orders below LKR 10,000 are subject to a flat domestic shipping charge of LKR 450.</li>
+              <li>Islandwide Cash on Delivery is available across Sri Lanka.</li>
               <li>Couriers will attempt delivery twice and notify you via SMS/phone before arrival.</li>
             </ul>
 

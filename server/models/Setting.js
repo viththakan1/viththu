@@ -12,7 +12,7 @@ const SettingSchema = new mongoose.Schema({
   hours: { type: String, default: 'Mon - Sat: 9:00 AM - 7:00 PM | Sun: 10:00 AM - 5:00 PM' },
   currency: { type: String, default: 'LKR' },
   currencySymbol: { type: String, default: 'Rs.' },
-  freeShippingThreshold: { type: Number, default: 5000 },
+  freeShippingThreshold: { type: Number, default: 10000 },
   standardShippingRate: { type: Number, default: 450 },
   bankDetails: {
     accountName: { type: String, default: 'HAVEITALL (Pvt) Ltd' },

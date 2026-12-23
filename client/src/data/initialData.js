@@ -1076,7 +1076,7 @@ export const INITIAL_SETTINGS = {
   "hours": "Mon - Sat: 9:00 AM - 7:00 PM | Sun: 10:00 AM - 5:00 PM",
   "currency": "LKR",
   "currencySymbol": "Rs.",
-  "freeShippingThreshold": 5000,
+  "freeShippingThreshold": 10000,
   "standardShippingRate": 450,
   "bankDetails": {
     "accountName": "HAVEITALL (Pvt) Ltd",
