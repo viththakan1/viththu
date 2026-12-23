@@ -52,7 +52,7 @@ export default {
       return assetRes;
     }
 
-    // Serve static files directly from Cloudflare Worker Assets
+    // Serve static files from Cloudflare Worker Assets, falling back to BACKEND_ORIGIN when Render has a newer build
     if (
       path.startsWith('/assets/') ||
       path === '/haveitall-logo.webp' ||
@@ -60,7 +60,20 @@ export default {
       path === '/manifest.json' ||
       path === '/site.webmanifest'
     ) {
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      const ct = (assetRes.headers.get('content-type') || '').toLowerCase();
+      if (assetRes.ok && !ct.includes('text/html')) {
+        return assetRes;
+      }
+      if (env.BACKEND_ORIGIN) {
+        const targetUrl = `${env.BACKEND_ORIGIN.replace(/\/+$/, '')}${path}${url.search}`;
+        return fetch(new Request(targetUrl, {
+          method: request.method,
+          headers: request.headers,
+          redirect: 'manual'
+        }));
+      }
+      return assetRes;
     }
 
     const isApi = path.startsWith('/api/');
