@@ -182,8 +182,16 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 // Sanitize all inputs against NoSQL injection & XSS
 app.use(sanitizeInputs);
 
-// Apply rate limiting on API endpoints
-app.use('/api', apiLimiter);
+// Apply rate limiting on API endpoints (skip image-serving & health GET routes so gallery loads don't exhaust login/API quota)
+app.use('/api', (req, res, next) => {
+  if (
+    req.method === 'GET' &&
+    (req.path === '/health' || req.path.startsWith('/image-proxy') || /^\/banners\/[^/]+\/image$/i.test(req.path))
+  ) {
+    return next();
+  }
+  return apiLimiter(req, res, next);
+});
 
 // Health Check
 app.get('/api/health', (req, res) => {

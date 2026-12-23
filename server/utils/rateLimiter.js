@@ -107,10 +107,10 @@ export const trackLimiter = createRateLimiter({
 
 /**
  * General API rate limiter
- * 300 requests per 15 minutes per IP
+ * 600 requests per 15 minutes per IP
  */
 export const apiLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: 600,
   message: 'API rate limit exceeded. Please throttle your requests.'
 });
