@@ -787,49 +787,83 @@ renderTable();
         </div>
       </div>
 
-      {/* Orders Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-100">
-                <th className="py-3.5 px-4">Order ID & Date</th>
-                <th className="py-3.5 px-4">Waybill Barcode</th>
-                <th className="py-3.5 px-4">Customer</th>
-                <th className="py-3.5 px-4">Payment</th>
-                <th className="py-3.5 px-4">Total Amount</th>
-                <th className="py-3.5 px-4">Current Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-600">
-              {filtered.map(order => (
-                <tr key={order.id} className="hover:bg-slate-50/50 transition-colors">
-                  <td className="py-3.5 px-4">
-                    <p className="font-mono font-bold text-slate-900">{order.id}</p>
-                    <p className="text-[11px] text-slate-400">{order.date}</p>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-50 border border-cyan-200/60 font-mono text-cyan-950 font-bold text-[11px] shadow-2xs">
-                      <Barcode className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
-                      <span>{order.waybillNumber || 'Unassigned'}</span>
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <p className="font-bold text-slate-900">{order.customer}</p>
-                    <p className="text-[11px] text-slate-400">{order.phone}</p>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className="font-medium text-slate-700">{order.paymentMethod}</span>
-                  </td>
-                  <td className="py-3.5 px-4 font-bold text-slate-900">
-                    {formatPrice(order.total)}
-                  </td>
-                  <td className="py-3.5 px-4">
+      {/* Orders Card List */}
+      <div className="space-y-3">
+        {filtered.map((order) => {
+          const hasPendingRestock = Array.isArray(order.products) && order.products.some(p => p.fulfillmentStatus === 'Pending Restock');
+          const isDispatchedStatus = (order.status === 'Shipped' || order.status === 'Delivered') && !hasPendingRestock;
+          const isCancelled = order.status === 'Cancelled';
+
+          const cardTheme = isCancelled
+            ? 'bg-slate-50 border-slate-300 border-l-slate-600'
+            : isDispatchedStatus
+              ? 'bg-emerald-50/90 border-emerald-300 border-l-emerald-700'
+              : 'bg-rose-50/90 border-rose-300 border-l-rose-700';
+
+          const subTextTheme = isCancelled
+            ? 'text-slate-500'
+            : isDispatchedStatus
+              ? 'text-emerald-700'
+              : 'text-rose-700';
+
+          const statusPillTheme = isCancelled
+            ? 'bg-slate-200/80 border-slate-300 text-slate-800'
+            : isDispatchedStatus
+              ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
+              : 'bg-rose-100 border-rose-300 text-rose-900';
+
+          const formattedDateTime = (() => {
+            if (order.createdAt) {
+              const dt = new Date(order.createdAt);
+              if (!Number.isNaN(dt.getTime())) {
+                const ymd = dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
+                const hm = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Colombo' });
+                return `${ymd} • ${hm}`;
+              }
+            }
+            return order.date || '';
+          })();
+
+          return (
+            <div
+              key={order.id}
+              className={`rounded-2xl border border-l-[6px] px-4 sm:px-5 py-3.5 shadow-2xs transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${cardTheme}`}
+            >
+              {/* Left Columns: Order ID/Time, Customer/Phone, Amount/Payment, Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6 flex-1 items-center">
+                {/* 1. Order ID & Timestamp */}
+                <div>
+                  <p className="font-mono font-extrabold text-sm text-slate-900 leading-tight">{order.id}</p>
+                  <p className={`text-[11px] font-medium mt-1 flex items-center gap-1 ${subTextTheme}`}>
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>{formattedDateTime}</span>
+                  </p>
+                </div>
+
+                {/* 2. Customer & Phone */}
+                <div>
+                  <p className="font-bold text-sm text-slate-900 leading-tight">{order.customer}</p>
+                  <p className={`text-xs font-medium mt-1 ${subTextTheme}`}>{order.phone}</p>
+                </div>
+
+                {/* 3. Total & Payment */}
+                <div>
+                  <p className="font-extrabold text-sm text-slate-900 leading-tight">{formatPrice(order.total)}</p>
+                  <p className={`text-xs font-medium mt-1 ${subTextTheme}`}>{order.paymentMethod}</p>
+                </div>
+
+                {/* 4. Status Dropdown Pill */}
+                <div className="flex flex-col items-start">
+                  <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold ${statusPillTheme}`}>
+                    {isDispatchedStatus ? (
+                      <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                    )}
                     <select
                       value={order.status}
                       onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                      className={`text-[11px] font-bold border rounded-lg px-2.5 py-1 focus:outline-none ${getStatusBadge(order.status)}`}
+                      className="bg-transparent font-bold text-xs focus:outline-none cursor-pointer pr-1"
                     >
                       <option value="Payment Review">Payment Review</option>
                       <option value="Processing">Processing</option>
@@ -838,76 +872,84 @@ renderTable();
                       <option value="Delivered">Delivered</option>
                       <option value="Cancelled">Cancelled</option>
                     </select>
-                    {Array.isArray(order.products) && order.products.some(p => p.fulfillmentStatus === 'Pending Restock') && (
-                      <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold shadow-2xs">
-                        <Clock className="w-2.5 h-2.5" />
-                        <span>
-                          {order.products.filter(p => p.fulfillmentStatus === 'Pending Restock').length} Pending Restock
-                        </span>
+                  </div>
+                  {hasPendingRestock && (
+                    <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold shadow-2xs">
+                      <Clock className="w-2.5 h-2.5" />
+                      <span>
+                        {order.products.filter(p => p.fulfillmentStatus === 'Pending Restock').length} Pending Restock
                       </span>
-                    )}
-                  </td>
-                  <td className="py-3.5 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {(() => {
-                        const hasPendingRestock = Array.isArray(order.products) && order.products.some(p => p.fulfillmentStatus === 'Pending Restock');
-                        const isDispatchedStatus = (order.status === 'Shipped' || order.status === 'Delivered') && !hasPendingRestock;
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => handleFardarDispatch(order.id)}
-                            disabled={loadingPickupOrderId === order.id}
-                            className={`px-2.5 py-1.5 rounded-lg font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 ${
-                              isDispatchedStatus
-                                ? 'bg-sky-100 text-sky-800 border border-sky-200 hover:bg-sky-200'
-                                : 'bg-red-600 text-white hover:bg-red-500'
-                            }`}
-                            title={isDispatchedStatus ? 'Order Shipped / Delivered via Fardar Express' : 'Request Fardar Express Pickup via Official API (11203)'}
-                          >
-                            <Truck className={`w-3.5 h-3.5 ${loadingPickupOrderId === order.id ? 'animate-bounce text-yellow-300' : ''}`} />
-                            <span>{loadingPickupOrderId === order.id ? 'Booking...' : 'Fardar'}</span>
-                          </button>
-                        );
-                      })()}
-                      <button
-                        onClick={() => setWaybillOrder(order)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 font-semibold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                        title="View & Print Courier Shipping Label (Waybill)"
-                      >
-                        <Tag className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Waybill</span>
-                      </button>
-                      <button
-                        onClick={() => setViewingOrder(order)}
-                        className="px-2.5 py-1.5 rounded-lg bg-cyan-50 text-cyan-800 hover:bg-cyan-100 font-semibold text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-                        title="View Order Details"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Details</span>
-                      </button>
-                      <button
-                        onClick={() => handleOpenEdit(order)}
-                        className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold text-xs transition-colors inline-flex items-center gap-1 shadow-2xs cursor-pointer border border-amber-200"
-                        title="Edit Order Details"
-                      >
-                        <Edit className="w-3.5 h-3.5 text-amber-700" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        onClick={() => handleDeleteOrder(order)}
-                        disabled={isDeleting}
-                        className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 hover:text-rose-800 font-semibold text-xs transition-colors inline-flex items-center justify-center shadow-2xs cursor-pointer border border-rose-200 disabled:opacity-50"
-                        title="Delete Order Permanently"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Actions */}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleFardarDispatch(order.id)}
+                  disabled={loadingPickupOrderId === order.id}
+                  className={`px-3.5 py-1.5 rounded-xl font-bold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 ${
+                    isDispatchedStatus
+                      ? 'bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100/60'
+                      : 'bg-red-600 text-white hover:bg-red-500'
+                  }`}
+                  title={isDispatchedStatus ? 'Order Shipped / Delivered via Fardar Express' : 'Request Fardar Express Pickup via Official API (11203)'}
+                >
+                  {isDispatchedStatus ? (
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-700" />
+                  ) : (
+                    <Truck className={`w-3.5 h-3.5 ${loadingPickupOrderId === order.id ? 'animate-bounce text-yellow-300' : ''}`} />
+                  )}
+                  <span>
+                    {loadingPickupOrderId === order.id
+                      ? 'Booking...'
+                      : (isDispatchedStatus ? 'Fardar Sent' : 'Dispatch Fardar')}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => setWaybillOrder(order)}
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 font-bold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  title="View & Print Courier Shipping Label (Waybill)"
+                >
+                  <Tag className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Waybill</span>
+                </button>
+
+                <span className="hidden sm:inline-block h-5 w-px bg-slate-300/80 mx-0.5" />
+
+                <button
+                  onClick={() => setViewingOrder(order)}
+                  className="p-2 rounded-xl bg-white/80 hover:bg-white text-slate-700 border border-slate-300/80 transition-colors inline-flex items-center justify-center shadow-2xs cursor-pointer"
+                  title="View Order Details"
+                >
+                  <Eye className="w-4 h-4" />
+                </button>
+
+                <button
+                  onClick={() => handleOpenEdit(order)}
+                  className="p-2 rounded-xl bg-white/80 hover:bg-white text-slate-700 border border-slate-300/80 transition-colors inline-flex items-center justify-center shadow-2xs cursor-pointer"
+                  title="Edit Order Details"
+                >
+                  <Edit className="w-4 h-4" />
+                </button>
+
+                <button
+                  onClick={() => handleDeleteOrder(order)}
+                  disabled={isDeleting}
+                  className="p-2 rounded-xl bg-white/80 hover:bg-rose-100 text-rose-600 border border-rose-300/80 transition-colors inline-flex items-center justify-center shadow-2xs cursor-pointer disabled:opacity-50"
+                  title="Delete Order Permanently"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
       </div>
 
       {/* ========================================================================= */}
