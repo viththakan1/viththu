@@ -791,26 +791,34 @@ renderTable();
       <div className="space-y-3">
         {filtered.map((order) => {
           const hasPendingRestock = Array.isArray(order.products) && order.products.some(p => p.fulfillmentStatus === 'Pending Restock');
-          const isDispatchedStatus = (order.status === 'Shipped' || order.status === 'Delivered') && !hasPendingRestock;
+          const isShipped = order.status === 'Shipped' && !hasPendingRestock;
+          const isDelivered = order.status === 'Delivered' && !hasPendingRestock;
+          const isDispatchedStatus = isShipped || isDelivered;
           const isCancelled = order.status === 'Cancelled';
 
           const cardTheme = isCancelled
             ? 'bg-slate-50 border-slate-300 border-l-slate-600'
-            : isDispatchedStatus
-              ? 'bg-emerald-50/90 border-emerald-300 border-l-emerald-700'
-              : 'bg-rose-50/90 border-rose-300 border-l-rose-700';
+            : isShipped
+              ? 'bg-orange-50/90 border-orange-300 border-l-orange-600'
+              : isDelivered
+                ? 'bg-emerald-50/90 border-emerald-300 border-l-emerald-700'
+                : 'bg-rose-50/90 border-rose-300 border-l-rose-700';
 
           const subTextTheme = isCancelled
             ? 'text-slate-500'
-            : isDispatchedStatus
-              ? 'text-emerald-700'
-              : 'text-rose-700';
+            : isShipped
+              ? 'text-orange-700'
+              : isDelivered
+                ? 'text-emerald-700'
+                : 'text-rose-700';
 
           const statusPillTheme = isCancelled
             ? 'bg-slate-200/80 border-slate-300 text-slate-800'
-            : isDispatchedStatus
-              ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
-              : 'bg-rose-100 border-rose-300 text-rose-900';
+            : isShipped
+              ? 'bg-orange-100 border-orange-300 text-orange-900'
+              : isDelivered
+                ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
+                : 'bg-rose-100 border-rose-300 text-rose-900';
 
           const formattedDateTime = (() => {
             if (order.createdAt) {
@@ -891,14 +899,16 @@ renderTable();
                   onClick={() => handleFardarDispatch(order.id)}
                   disabled={loadingPickupOrderId === order.id}
                   className={`px-3.5 py-1.5 rounded-xl font-bold text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 ${
-                    isDispatchedStatus
-                      ? 'bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100/60'
-                      : 'bg-red-600 text-white hover:bg-red-500'
+                    isShipped
+                      ? 'bg-orange-500 text-white border border-orange-600 hover:bg-orange-600'
+                      : isDelivered
+                        ? 'bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100/60'
+                        : 'bg-red-600 text-white hover:bg-red-500'
                   }`}
                   title={isDispatchedStatus ? 'Order Shipped / Delivered via Fardar Express' : 'Request Fardar Express Pickup via Official API (11203)'}
                 >
                   {isDispatchedStatus ? (
-                    <CheckCircle className="w-3.5 h-3.5 text-emerald-700" />
+                    <CheckCircle className={`w-3.5 h-3.5 ${isShipped ? 'text-white' : 'text-emerald-700'}`} />
                   ) : (
                     <Truck className={`w-3.5 h-3.5 ${loadingPickupOrderId === order.id ? 'animate-bounce text-yellow-300' : ''}`} />
                   )}
