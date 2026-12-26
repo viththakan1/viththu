@@ -881,6 +881,10 @@ renderTable();
                       <option value="Cancelled">Cancelled</option>
                     </select>
                   </div>
+                  <p className={`text-[11px] font-mono font-bold mt-1.5 flex items-center gap-1 ${subTextTheme}`}>
+                    <Barcode className="w-3 h-3 shrink-0" />
+                    <span>Fardar: {order.trackingNumber || order.waybillNumber || 'Not Assigned'}</span>
+                  </p>
                   {hasPendingRestock && (
                     <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold shadow-2xs">
                       <Clock className="w-2.5 h-2.5" />
